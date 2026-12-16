@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from fastapi.testclient import TestClient
 
@@ -65,7 +66,7 @@ def test_baseline_is_median_of_same_checkpoint_on_time_only():
 def test_todo_lists_due_checkpoints():
     uid = "p3"
     rid, posted = _reel(uid, 0)
-    rep = report(uid, now=(posted + timedelta(hours=30)).astimezone())
+    rep = report(uid, now=(posted + timedelta(hours=30)).replace(tzinfo=ZoneInfo("Asia/Seoul")))  # 서버 시간대와 무관하게
     states = {d["checkpoint"]: d["state"] for d in rep["reels"][0]["due"]}
     assert states == {"24h": "지금 입력", "72h": "예정", "7d": "예정"}
     assert [t["checkpoint"] for t in rep["todo"]] == ["24h"]
