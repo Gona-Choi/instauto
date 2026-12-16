@@ -1,0 +1,110 @@
+# 릴스 에이전트 서버
+
+FastAPI + LangGraph 서버 뼈대예요. **지금은 가짜 데이터(MOCK_MODE)로 처음부터 끝까지 돌아가요.**
+팀원은 자기 담당 노드의 가짜 부분을 진짜로 바꾸기만 하면 돼요.
+
+## 실행
+
+```bash
+cd server
+uv venv .venv -p 3.12 && uv pip install -p .venv/bin/python -r requirements.txt
+cp .env.example .env
+.venv/bin/uvicorn app.main:app --reload
+```
+
+브라우저에서 http://localhost:8000/docs 를 열면 API를 눌러 보며 테스트할 수 있어요.
+
+```bash
+.venv/bin/python -m pytest -q   # 전체 테스트
+```
+
+## 흐름 (하이브리드)
+
+```
+POST /jobs
+  └ ② 소재 분석   [하네스+스킬]  skills/analyze-material
+  └ ③ 편집        [하네스+스킬]  skills/edit-reel   ← RAG: 비슷한 떡상 게시물 5개
+  └ 규칙 검사     [코드]          글자 수·줄 수·포인트 자막 3번·프리셋·후킹 구조
+  └ ④ 검토        [LLM 판정]      skills/review-rubric.md, 기준 미달이면 ③ 또는 ②로 (최대 3번)
+  └ 사람 확인     [멈춤]          후킹 고르기, 자막 고치기 → 피드백 기록
+  └ 렌더링        [코드]          편집 계획서 → 자막 배치 → ffmpeg mp4 (RENDER_VIDEO)
+```
+
+뼈대(순서, 검토 횟수, 사람 확인, 렌더링)는 `app/graph/build.py`에 코드로 고정돼 있고,
+판단이 많은 ②③만 `app/harness.py`의 `run_skill()`로 하네스와 스킬에 맡겨요.
+
+① 주제 선정은 업로드 전에 쓰는 기능이라 그래프 밖 `GET /topics`예요.
+
+## API
+
+| 주소 | 하는 일 |
+|---|---|
+| `POST /profile` | 온보딩 결과 style_profile.md 저장 |
+| `GET /profile/{user_id}` | 프로필 보기 (학습 기록 포함) |
+| `GET /topics?category=카페·맛집` | 오늘의 주제 3개 |
+| `POST /topics/feedback` | 주제 거절 기록 (피드백 루프) |
+| `POST /uploads` | 사진·영상 올리기 (최대 20개, 개당 100MB) |
+| `POST /jobs` | 릴스 만들기 시작 → `job_id` |
+| `GET /jobs/{id}` | 진행 상태, 단계별 기록(`log`), 검토 점수(`reviews`), 계획서 |
+| `POST /jobs/{id}/decision` | 사람 확인: `{"hook_index": 1, "caption_edits": {"0": "고친 자막"}}` |
+| `GET /jobs/{id}/result` | 완성 결과 (`result.video_path`, `result.caption_warnings`) |
+| `GET /jobs/{id}/video` | 완성 mp4 내려받기·재생 |
+| `POST /performance/reels` | 게시한 릴스 등록 (`job_id`를 주면 후킹 구조·프리셋 자동) |
+| `POST /performance/reels/{id}/metrics` | 24h·72h·7d 인사이트 숫자 입력 (한 번 적으면 덮어쓰지 않음) |
+| `POST /performance/reels/{id}/notes` | 잘못 적은 값 등 메모 |
+| `GET /performance/{user_id}` | 시점별 표, 내 기준선(중앙값) 대비 %, 지금 적어야 할 목록(`todo`) |
+
+**프론트는** `POST /jobs` 후 2~3초마다 `GET /jobs/{id}`를 불러서 `log`를 화면에 보여주면 돼요.
+`status`가 `waiting_human`이면 `waiting.hook_candidates`로 후킹 고르는 화면을 띄우세요.
+상태: `queued` → `running` → `waiting_human` → `running` → `done` (실패하면 `error`)
+
+## 폴더
+
+```
+app/
+├── main.py            API
+├── jobs.py            작업 실행 (스레드 + LangGraph 체크포인터)
+├── harness.py         하네스 연결부  ← TODO: _run_real
+├── profile.py         style_profile.md, 피드백 기록, 3번 반복되면 규칙으로 올리기
+├── performance.py     게시 후 성과 측정: 같은 시점끼리 비교, 기준선, 7일 결과 → 피드백 루프
+├── topics.py          ① 주제 선정    ← TODO: LLM 거르기, YouTube·네이버 근거
+├── config.py          설정 (.env)
+├── graph/
+│   ├── state.py       에이전트끼리 주고받는 상태
+│   ├── build.py       노드와 엣지
+│   └── nodes/         analyze, edit, rule_check, review, human, render
+└── tools/
+    ├── caption_rules.py   규칙 검사 (완성)
+    ├── presets.py         자막 프리셋 읽기 (완성, ../presets/caption_presets.json)
+    ├── hooks.py           후킹 구조 17종 (완성, ../presets/hook_structures.json) + 빈칸·지어낸 숫자 검사
+    ├── caption_layout.py  자막 배치 규칙 + 투명 PNG 그리기 (완성)
+    ├── rag.py             떡상 게시물 검색 ← 지금은 단어 겹침, 나중에 pgvector
+    ├── render.py          편집 계획서 → 1080x1920 mp4 (ffmpeg, 완성)
+    └── trends.py          구글 급상승 RSS (완성), YouTube·네이버 ← TODO
+skills/
+├── analyze-material/SKILL.md
+├── edit-reel/SKILL.md
+└── review-rubric.md
+tests/test_flow.py
+```
+
+## 담당별 할 일 (가짜 → 진짜)
+
+| 담당 | 파일 | 할 일 |
+|---|---|---|
+| 데이터·RAG | `tools/rag.py`, `tools/trends.py`, `topics.py` | 떡상 DB 엑셀의 '게시물' 시트를 `data/viral_posts.csv`로 내보내면 지금 코드로 바로 검색돼요. 이후 임베딩 검색, YouTube·네이버 연결 |
+| 에이전트 | `harness.py`, `skills/*/SKILL.md` | `_run_real` 채우기, 스킬 지침 다듬기 |
+| 평가 | `graph/nodes/review.py`, `skills/review-rubric.md` | `_real_judge` 채우기 (편집과 다른 회사 모델), 루브릭 예시 추가, LangSmith |
+| 렌더러 | `tools/render.py`, `tools/caption_layout.py` | 완성: 컷 자르기(세로는 꽉 채워 자르기, 가로·가로 사진은 흐린 배경), 자막 PNG overlay(여러 줄 같은 크기, 박스 하나, 넘치면 같은 비율 축소), 후킹은 처음 2초(그동안 컷 자막 숨김), point 자막은 서서히 사라짐. 캡컷 글자 크기 계수 `CAPCUT_SIZE_TO_PX=6.3`은 캡컷 렌더 화면으로 실측. 남은 일: BGM, point grow 효과, 배경 박스 여백 실측 |
+| 프론트 | 이 README의 API 표 | 업로드 → 진행 화면 → 후킹 고르기 → 결과 |
+
+`.env`에서 `MOCK_MODE=false`로 바꾸면 하네스와 검토가 진짜 모드로 바뀌어요. 각자 노드를 바꿀 땐 `MOCK_MODE=true`로 두고 자기 노드만 진짜로 바꿔서 테스트하는 걸 추천해요.
+
+## 알아둘 점
+
+- 작업 상태는 메모리에 있어서 **서버를 껐다 켜면 진행 중 작업이 사라져요.** 배포 때 Postgres 체크포인터로 바꾸세요.
+- `.env`의 `RENDER_VIDEO`를 비우면 MOCK_MODE의 반대예요. 가짜 모드에서도 진짜 사진·영상으로 mp4를 보고 싶으면 `RENDER_VIDEO=true` (ffmpeg 필요: `brew install ffmpeg`).
+- 업로드와 결과는 `storage/`에 저장돼요 (저장소에 올리지 않음). 나중에 Supabase Storage로 바꾸세요.
+- 피드백 기록은 `storage/feedback/{user}.jsonl`, 프로필은 `storage/profiles/{user}.md`, 성과 기록은 `storage/performance/{user}.json`이에요.
+- 성과는 인스타 API 없이 사용자가 인사이트를 보고 손으로 적어요. 프론트는 `todo`로 "지금 적을 릴스" 알림을 띄우면 돼요.
+- CORS는 `http://localhost:3000`(Next.js 기본)만 열어 뒀어요. 배포 주소가 생기면 `main.py`에 추가하세요.

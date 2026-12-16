@@ -1,0 +1,43 @@
+"""④ 검토 에이전트 (LLM-as-a-Judge). 담당: ______
+
+편집과 '다른 회사 모델'로 skills/review-rubric.md 기준에 따라 채점해요.
+점수가 PASS_SCORE 미만이면 어디로 되돌릴지(target) 정하고, MAX_REVIEW_ROUNDS 를 넘으면 사람에게 넘겨요.
+"""
+from pathlib import Path
+
+from ...config import MAX_REVIEW_ROUNDS, MOCK_MODE, PASS_SCORE, SKILLS_DIR
+from ..state import ReelState, log
+
+RUBRIC = (SKILLS_DIR / "review-rubric.md")
+
+
+def _mock_judge(state: ReelState) -> dict:
+    round_ = state.get("review_round", 0)
+    if state.get("violations"):
+        return {"score": 2.5, "items": {"hook": 3, "flow": 3, "caption": 2, "style": 3},
+                "feedback": "자막 규칙 위반을 먼저 고쳐 주세요: " + "; ".join(state["violations"][:2]), "target": "edit"}
+    if round_ == 0:  # 가짜: 첫 시도는 일부러 후킹이 약하게 나오게 해서 루프를 보여줌
+        return {"score": 3.0, "items": {"hook": 2, "flow": 4, "caption": 4, "style": 4},
+                "feedback": "후킹이 약해요. 첫 2초에 궁금증이 생기지 않아요. 대비나 질문을 넣어 주세요.", "target": "edit"}
+    return {"score": 4.5, "items": {"hook": 5, "flow": 4, "caption": 4, "style": 5}, "feedback": "통과", "target": None}
+
+
+def _real_judge(state: ReelState) -> dict:
+    """TODO(평가 담당): RUBRIC 내용 + plan + profile_md 를 다른 회사 모델에 보내 JSON으로 받기.
+    형식: {"score": 1~5, "items": {"hook","flow","caption","style"}, "feedback": str, "target": "edit"|"analyze"|null}"""
+    raise NotImplementedError("review.py 의 _real_judge 를 채우세요. 루브릭: " + str(Path(RUBRIC)))
+
+
+def review(state: ReelState) -> dict:
+    r = _mock_judge(state) if MOCK_MODE else _real_judge(state)
+    round_ = state.get("review_round", 0) + 1
+    passed = r["score"] >= PASS_SCORE
+    if not passed and round_ >= MAX_REVIEW_ROUNDS:
+        r = {**r, "target": None, "feedback": r["feedback"] + f" (검토 {round_}번 해도 기준 미달이라 사람에게 넘겨요)"}
+    msg = f"{round_}차 검토 {r['score']}점 · " + ("통과" if passed else r["feedback"])
+    return {"review": r, "review_round": round_, "reviews": [{"round": round_, **r}], "log": log("검토", msg)}
+
+
+def route_after_review(state: ReelState) -> str:
+    target = (state.get("review") or {}).get("target")
+    return target if target in ("edit", "analyze") else "human_pick"

@@ -1,0 +1,225 @@
+"""API 서버. 실행: uvicorn app.main:app --reload  →  http://localhost:8000/docs"""
+import re
+import uuid
+from pathlib import Path
+
+from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
+
+from . import jobs, performance
+from .config import MOCK_MODE, STORAGE_DIR
+from .profile import load_profile, record_event, save_profile
+from .tools import hooks
+from .topics import suggest_topics
+
+app = FastAPI(title="릴스 에이전트 서버", version="0.1.0")
+app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"], allow_methods=["*"], allow_headers=["*"])
+
+MAX_FILES = 20
+MAX_FILE_MB = 100
+IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp", ".heic"}
+VIDEO_EXT = {".mp4", ".mov", ".m4v", ".webm"}
+
+
+class ProfileIn(BaseModel):
+    user_id: str = "demo"
+    markdown: str = Field(..., description="온보딩에서 만든 style_profile.md 내용")
+
+
+class JobIn(BaseModel):
+    user_id: str = "demo"
+    upload_id: str
+    description: str = ""
+
+
+class DecisionIn(BaseModel):
+    hook_index: int = 0
+    hook_text: str | None = None                      # 후킹을 직접 고쳤으면
+    caption_edits: dict[str, str] = Field(default_factory=dict)  # {"컷 번호(0부터)": "고친 자막"}
+
+
+class ReelIn(BaseModel):
+    user_id: str = "demo"
+    posted_at: str = Field(..., description="게시 시각 ISO. 시간대가 없으면 한국 시간 (예: 2026-12-15T19:30)")
+    job_id: str | None = Field(None, description="이 서버에서 만든 릴스면 job_id. 후킹 구조·프리셋을 자동으로 가져와요")
+    link: str = ""
+    title: str = ""
+    format: str = Field("릴스", description="같은 형식끼리만 비교해요 (예: 릴스, 캐러셀)")
+    hook_type: str | None = Field(None, description="job_id 없이 등록할 때 후킹 구조 17종 이름")
+    style_preset: str | None = None
+
+
+class MetricsIn(BaseModel):
+    user_id: str = "demo"
+    checkpoint: str = Field(..., description="24h, 72h, 7d 중 하나")
+    measured_at: str | None = Field(None, description="인사이트를 본 시각. 비우면 지금")
+    views: int = Field(..., description="조회수 (Views)")
+    viewers: int | None = Field(None, description="본 계정 수 (Viewers / 도달한 계정)")
+    likes: int | None = None
+    comments: int | None = None
+    saves: int | None = None
+    shares: int | None = None
+    follows: int | None = None
+
+
+class NoteIn(BaseModel):
+    user_id: str = "demo"
+    text: str
+
+
+class TopicFeedbackIn(BaseModel):
+    user_id: str = "demo"
+    topic: str
+    accepted: bool
+
+
+@app.get("/health")
+def health():
+    return {"ok": True, "mock_mode": MOCK_MODE}
+
+
+@app.post("/profile")
+def put_profile(body: ProfileIn):
+    save_profile(body.user_id, body.markdown)
+    return {"saved": True}
+
+
+@app.get("/profile/{user_id}")
+def get_profile(user_id: str):
+    return {"user_id": user_id, "markdown": load_profile(user_id)}
+
+
+@app.get("/topics")
+def topics(category: str = "일상 브이로그"):
+    return suggest_topics(category)
+
+
+@app.post("/topics/feedback")
+def topic_feedback(body: TopicFeedbackIn):
+    if not body.accepted:
+        record_event(body.user_id, "topic_rejected", body.topic)
+    return {"recorded": True}
+
+
+@app.post("/uploads")
+async def upload(files: list[UploadFile] = File(...)):
+    if len(files) > MAX_FILES:
+        raise HTTPException(400, f"한 번에 최대 {MAX_FILES}개까지 올릴 수 있어요")
+    upload_id = uuid.uuid4().hex[:12]
+    folder = STORAGE_DIR / "uploads" / upload_id
+    folder.mkdir(parents=True)
+    saved = []
+    for f in files:
+        name = re.sub(r"[^\w.\-]", "_", Path(f.filename or "file").name)
+        ext = Path(name).suffix.lower()
+        kind = "image" if ext in IMAGE_EXT else "video" if ext in VIDEO_EXT else None
+        if not kind:
+            raise HTTPException(400, f"사진·영상만 올릴 수 있어요: {f.filename}")
+        data = await f.read()
+        if len(data) > MAX_FILE_MB * 1024 * 1024:
+            raise HTTPException(400, f"파일 하나는 {MAX_FILE_MB}MB까지예요: {f.filename}")
+        (folder / name).write_bytes(data)
+        saved.append({"name": name, "kind": kind, "size": len(data)})
+    return {"upload_id": upload_id, "files": saved}
+
+
+def _files_of(upload_id: str) -> list[dict]:
+    folder = STORAGE_DIR / "uploads" / re.sub(r"[^a-f0-9]", "", upload_id)
+    if not folder.is_dir():
+        raise HTTPException(404, "업로드를 찾을 수 없어요")
+    out = []
+    for p in sorted(folder.iterdir()):
+        ext = p.suffix.lower()
+        out.append({"name": p.name, "path": str(p), "kind": "image" if ext in IMAGE_EXT else "video"})
+    return out
+
+
+@app.post("/jobs")
+def create_job(body: JobIn):
+    files = _files_of(body.upload_id)
+    if not files:
+        raise HTTPException(400, "올린 파일이 없어요")
+    job_id = jobs.start_job(body.user_id, files, body.description, load_profile(body.user_id))
+    return {"job_id": job_id}
+
+
+@app.get("/jobs/{job_id}")
+def job_status(job_id: str):
+    job = jobs.get_job(job_id)
+    if not job:
+        raise HTTPException(404, "작업을 찾을 수 없어요")
+    return job
+
+
+@app.post("/jobs/{job_id}/decision")
+def job_decision(job_id: str, body: DecisionIn):
+    job = jobs.get_job(job_id)
+    if not job:
+        raise HTTPException(404, "작업을 찾을 수 없어요")
+    if job["status"] != "waiting_human":
+        raise HTTPException(409, f"지금은 사람 확인 단계가 아니에요 (상태: {job['status']})")
+    jobs.resume_job(job_id, body.model_dump())
+    return {"resumed": True}
+
+
+@app.get("/jobs/{job_id}/result")
+def job_result(job_id: str):
+    job = jobs.get_job(job_id)
+    if not job:
+        raise HTTPException(404, "작업을 찾을 수 없어요")
+    if job["status"] != "done":
+        raise HTTPException(409, f"아직 끝나지 않았어요 (상태: {job['status']})")
+    return {"plan": job["plan"], "result": job["result"]}
+
+
+@app.get("/jobs/{job_id}/video")
+def job_video(job_id: str):
+    job = jobs.get_job(job_id)
+    if not job:
+        raise HTTPException(404, "작업을 찾을 수 없어요")
+    path = (job.get("result") or {}).get("video_path")
+    if not path or not Path(path).exists():
+        raise HTTPException(404, "만들어진 영상이 없어요 (RENDER_VIDEO 설정과 result.note를 확인하세요)")
+    return FileResponse(path, media_type="video/mp4", filename=f"reel_{job_id}.mp4")
+
+
+# ---------------- 성과 측정 (게시 후 24시간·72시간·7일, 손으로 입력) ----------------
+
+def _perf(fn, *a, **kw):
+    try:
+        return fn(*a, **kw)
+    except performance.PerformanceError as e:
+        raise HTTPException(e.status, str(e))
+
+
+@app.post("/performance/reels")
+def register_reel(body: ReelIn):
+    hook_type, preset = body.hook_type, body.style_preset
+    if body.job_id:
+        job = jobs.get_job(body.job_id)
+        if not job or job["status"] != "done":
+            raise HTTPException(404, "완성된 작업을 찾을 수 없어요. 서버를 다시 켰다면 hook_type을 직접 적어 주세요")
+        plan = job.get("plan") or {}
+        hook_type = hook_type or (plan.get("hook") or {}).get("type")
+        preset = preset or plan.get("style_preset")
+    hook_type = hooks.normalize(hook_type) if hook_type else None
+    return _perf(performance.register_reel, body.user_id, body.posted_at, link=body.link, fmt=body.format,
+                 hook_type=hook_type, style_preset=preset, job_id=body.job_id, title=body.title)
+
+
+@app.post("/performance/reels/{reel_id}/metrics")
+def add_metrics(reel_id: str, body: MetricsIn):
+    values = body.model_dump(exclude={"user_id", "checkpoint", "measured_at"})
+    return _perf(performance.record_metrics, body.user_id, reel_id, body.checkpoint, values, body.measured_at)
+
+
+@app.post("/performance/reels/{reel_id}/notes")
+def add_note(reel_id: str, body: NoteIn):
+    return _perf(performance.add_note, body.user_id, reel_id, body.text)
+
+
+@app.get("/performance/{user_id}")
+def performance_report(user_id: str):
+    return performance.report(user_id)

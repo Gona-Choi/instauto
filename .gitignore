@@ -1,0 +1,19 @@
+# 비밀키
+.env
+**/.env
+
+# 개인 사진·영상 (용량 큼, 개인 자료)
+samples/
+
+# 개인 메모
+2주차_노션_초안.md
+
+# 파이썬·실행 결과
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+server/storage/
+
+# macOS
+.DS_Store
