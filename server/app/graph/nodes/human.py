@@ -1,7 +1,16 @@
-"""사람 확인 (HITL). 여기서 그래프가 멈추고, POST /jobs/{id}/decision 이 오면 이어서 진행해요."""
+"""사람 확인 (HITL). 여기서 그래프가 멈추고, POST /jobs/{id}/decision 이 오면 이어서 진행해요.
+
+승인 규칙
+- 사람이 문구를 직접 고치면(hook_text, caption_edits) 계획서 버전을 +1 하고 규칙 검사를 다시 돌려요.
+  사람이 마지막 결정권자라 막지는 않고, 위반은 결과의 경고로 남겨요.
+- approval.revision 은 사람이 본 최종 계획서 버전이에요. 렌더링은 이 번호가 계획서와 같을 때만 해요.
+"""
+from datetime import datetime, timezone
+
 from langgraph.types import interrupt
 
 from ...profile import promote_rules, record_event
+from ...tools.caption_rules import check_plan
 from ..state import ReelState, log
 
 
@@ -31,6 +40,14 @@ def human_pick(state: ReelState) -> dict:
             clips[i]["caption"] = text
     new_plan["clips"] = clips
 
+    edited = bool(decision.get("hook_text") or decision.get("caption_edits"))
+    recheck: list[str] = []
+    if edited:
+        new_plan["revision"] = plan.get("revision", 0) + 1
+        recheck = check_plan(new_plan)
+    approval = {"revision": new_plan.get("revision"), "edited": edited,
+                "approved_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+
     # 피드백 루프: 고른 것, 버린 것, 고친 것을 기록 → 3번 반복되면 프로필 규칙으로
     uid = state.get("user_id", "demo")
     for i, c in enumerate(cands):
@@ -42,4 +59,7 @@ def human_pick(state: ReelState) -> dict:
     msg = f"사람이 후킹 {idx + 1}번 선택, 자막 {len(decision.get('caption_edits') or {})}개 수정"
     if promoted:
         msg += f" · 학습 기록에 규칙 {len(promoted)}개 추가"
-    return {"plan": new_plan, "decision": decision, "log": log("사람 확인", msg)}
+    if recheck:
+        msg += " · 고친 문구 규칙 확인 필요: " + "; ".join(recheck[:2])
+    return {"plan": new_plan, "revision": new_plan.get("revision", 0), "approval": approval,
+            "violations": recheck, "decision": decision, "log": log("사람 확인", msg)}

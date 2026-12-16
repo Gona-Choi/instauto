@@ -47,3 +47,28 @@ def check_plan(plan: dict, max_chars: int = MAX_CHARS_PER_LINE, max_lines: int =
     if not plan.get("clips"):
         v.append("컷이 하나도 없어요")
     return v
+
+
+def check_cuts(plan: dict, scenes: list[dict]) -> list[str]:
+    """컷 시간 검사. 편집이 없는 파일을 쓰거나, 영상 길이를 넘는 구간을 잡으면 위반이에요.
+    scenes[i]["duration"]: 영상 길이(초). 모르면 None 이고, 그때는 길이 검사만 건너뛰어요."""
+    v: list[str] = []
+    known = {s.get("file"): s for s in scenes}
+    for i, clip in enumerate(plan.get("clips", []), 1):
+        f = clip.get("file")
+        if f not in known:
+            v.append(f"{i}번 컷: 올린 소재에 없는 파일이에요 ({f})")
+            continue
+        if known[f].get("kind") == "video":
+            start, end = clip.get("start"), clip.get("end")
+            if not isinstance(start, (int, float)) or not isinstance(end, (int, float)):
+                v.append(f"{i}번 컷: 영상 컷에는 start, end(초)가 있어야 해요")
+                continue
+            if start < 0 or start >= end:
+                v.append(f"{i}번 컷: 0 <= start < end 여야 해요 ({start}~{end})")
+            dur = known[f].get("duration")
+            if isinstance(dur, (int, float)) and end > dur + 0.05:
+                v.append(f"{i}번 컷: {end}초까지 잡았는데 영상은 {round(dur, 2)}초예요")
+        elif not isinstance(clip.get("duration"), (int, float)) or clip["duration"] <= 0:
+            v.append(f"{i}번 컷: 사진 컷에는 0보다 큰 duration(초)이 있어야 해요")
+    return v

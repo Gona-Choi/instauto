@@ -56,8 +56,10 @@ def edit(state: ReelState) -> dict:
         "violations": state.get("violations", []),
     }
     plan = run_skill("edit-reel", payload, _mock)
+    revision = state.get("revision", 0) + 1   # 계획서가 새로 나올 때마다 버전 +1
+    plan = {**plan, "revision": revision}
     round_ = state.get("review_round", 0)
     msg = f"편집 계획서 작성 (후킹 후보 {len(plan.get('hook_candidates', []))}개, 컷 {len(plan.get('clips', []))}개, 참고 게시물 {len(refs)}개)"
     if round_:
         msg = f"검토 피드백 반영해서 다시 작성 ({round_ + 1}차): " + msg
-    return {"plan": plan, "refs": refs, "log": log("편집", msg)}
+    return {"plan": plan, "revision": revision, "refs": refs, "log": log("편집", msg)}

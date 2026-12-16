@@ -57,6 +57,11 @@ POST /jobs
 **프론트는** `POST /jobs` 후 2~3초마다 `GET /jobs/{id}`를 불러서 `log`를 화면에 보여주면 돼요.
 `status`가 `waiting_human`이면 `waiting.hook_candidates`로 후킹 고르는 화면을 띄우세요.
 상태: `queued` → `running` → `waiting_human` → `running` → `done` (실패하면 `error`)
+쓸 만한 컷이 없으면 `needs_input`으로 끝나고, `waiting.questions`에 사용자에게 물어볼 말이 들어 있어요.
+
+**버전 규칙**: 편집이 계획서를 새로 쓸 때마다 `plan.revision`이 1씩 올라가고, 검토 기록에도 몇 번 버전을 봤는지 남아요.
+사람이 문구를 직접 고치면 버전이 한 번 더 올라가고 규칙 검사를 다시 해요. 렌더링은 사람이 승인한 버전(`approval.revision`)과
+계획서 버전이 같을 때만 해요.
 
 ## 폴더
 

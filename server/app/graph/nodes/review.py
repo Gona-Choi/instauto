@@ -30,6 +30,7 @@ def _real_judge(state: ReelState) -> dict:
 
 def review(state: ReelState) -> dict:
     r = _mock_judge(state) if MOCK_MODE else _real_judge(state)
+    r = {**r, "revision": (state.get("plan") or {}).get("revision")}  # 어느 버전을 검토했는지
     round_ = state.get("review_round", 0) + 1
     passed = r["score"] >= PASS_SCORE
     if not passed and round_ >= MAX_REVIEW_ROUNDS:

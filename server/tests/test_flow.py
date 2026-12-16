@@ -106,3 +106,64 @@ def test_feedback_loop_promotes_after_three():
 def test_topics_returns_three():
     t = client.get("/topics", params={"category": "카페·맛집"}).json()
     assert len(t["topics"]) == 3
+
+
+def test_revisions_match_through_approval():
+    up = client.post("/uploads", files=[("files", (f"r{i}.jpg", b"x", "image/jpeg")) for i in range(3)]).json()
+    job_id = client.post("/jobs", json={"user_id": "t4", "upload_id": up["upload_id"]}).json()["job_id"]
+    j = _wait(job_id, "waiting_human")
+    # 편집 2번 → 버전 2, 검토도 각각 자기 버전을 봄
+    assert j["plan"]["revision"] == 2
+    assert [r["revision"] for r in j["reviews"]] == [1, 2]
+
+    client.post(f"/jobs/{job_id}/decision", json={"hook_index": 0, "caption_edits": {"0": "고친 자막"}})
+    j = _wait(job_id, "done")
+    res = client.get(f"/jobs/{job_id}/result").json()
+    assert res["plan"]["revision"] == 3                    # 사람이 고쳐서 버전 +1
+    assert j["approval"]["revision"] == 3 and j["approval"]["edited"]
+    assert res["result"]["revision"] == 3
+
+
+def test_pick_without_edits_keeps_revision():
+    up = client.post("/uploads", files=[("files", ("k.jpg", b"x", "image/jpeg"))]).json()
+    job_id = client.post("/jobs", json={"user_id": "t5", "upload_id": up["upload_id"]}).json()["job_id"]
+    _wait(job_id, "waiting_human")
+    client.post(f"/jobs/{job_id}/decision", json={"hook_index": 2})
+    j = _wait(job_id, "done")
+    assert j["approval"] == {**j["approval"], "revision": 2, "edited": False}
+
+
+def test_render_refuses_unapproved_revision():
+    from app.graph.nodes.render import render
+    plan = {"revision": 3, "style_preset": "style_05", "clips": []}
+    out = render({"job_id": "gate1", "plan": plan, "approval": {"revision": 2, "approved_at": "now"}})
+    assert out["result"]["video_path"] is None and "버전" in out["result"]["note"]
+    out = render({"job_id": "gate2", "plan": plan})
+    assert "승인" in out["result"]["note"]
+
+
+def test_needs_input_when_no_usable_scene(monkeypatch):
+    from app.graph.nodes import analyze as analyze_mod
+    monkeypatch.setattr(analyze_mod, "_mock", lambda p: [
+        {"file": f["name"], "kind": f["kind"], "desc": "", "interest": 1, "usable": False, "reason": "너무 어두움"}
+        for f in p["files"]])
+    up = client.post("/uploads", files=[("files", ("dark.jpg", b"x", "image/jpeg"))]).json()
+    job_id = client.post("/jobs", json={"user_id": "t6", "upload_id": up["upload_id"]}).json()["job_id"]
+    j = _wait(job_id, "needs_input")
+    assert j["waiting"]["type"] == "needs_input"
+    assert any("너무 어두움" in q for q in j["waiting"]["questions"])
+    assert [l["step"] for l in j["log"]] == ["소재 분석"]       # 편집으로 넘어가지 않음
+
+
+def test_cut_checks():
+    from app.tools.caption_rules import check_cuts
+    scenes = [{"file": "a.mov", "kind": "video", "duration": 2.0}, {"file": "b.jpg", "kind": "image"}]
+    ok = {"clips": [{"file": "a.mov", "start": 0.0, "end": 1.8}, {"file": "b.jpg", "duration": 1.5}]}
+    assert check_cuts(ok, scenes) == []
+    bad = {"clips": [{"file": "a.mov", "start": 1.0, "end": 2.5}, {"file": "a.mov", "start": 1.0, "end": 1.0},
+                     {"file": "b.jpg"}, {"file": "zzz.jpg", "duration": 1}]}
+    v = check_cuts(bad, scenes)
+    assert len(v) == 4
+    assert "2.5초까지" in v[0] and "start < end" in v[1] and "duration" in v[2] and "없는 파일" in v[3]
+    # 길이를 모르면 길이 검사만 건너뜀
+    assert check_cuts({"clips": [{"file": "a.mov", "start": 0, "end": 99}]}, [{"file": "a.mov", "kind": "video"}]) == []

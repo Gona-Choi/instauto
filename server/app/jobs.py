@@ -38,6 +38,8 @@ def _run(job_id: str, graph_input) -> None:
         pending = [i.value for t in snap.tasks for i in (t.interrupts or [])]
         if pending:
             _set(job_id, status="waiting_human", waiting=pending[0])
+        elif (snap.values or {}).get("needs_input"):
+            _set(job_id, status="needs_input", waiting={"type": "needs_input", **snap.values["needs_input"]})
         else:
             _set(job_id, status="done", waiting=None)
     except Exception as e:  # 화면에 에러를 보여주고, 서버 로그에 자세히 남김
@@ -73,5 +75,6 @@ def get_job(job_id: str) -> dict | None:
         "plan": values.get("plan"),
         "refs": values.get("refs", []),
         "result": values.get("result"),
+        "approval": values.get("approval"),
     })
     return job
