@@ -40,6 +40,21 @@ def save_profile(user_id: str, markdown: str) -> None:
     p.write_text(markdown, encoding="utf-8")
 
 
+def _character_path(user_id: str):
+    p, _ = _profile_path(user_id)
+    return p.with_suffix(".character.md")
+
+
+def load_character(user_id: str) -> str:
+    """AI 릴스에 쓰는 '내 캐릭터' 설정 (외모, 분위기, 말투, 금지할 것). 없으면 빈 문자열."""
+    p = _character_path(user_id)
+    return p.read_text(encoding="utf-8") if p.exists() else ""
+
+
+def save_character(user_id: str, markdown: str) -> None:
+    _character_path(user_id).write_text(markdown, encoding="utf-8")
+
+
 def field(md: str, label: str) -> str:
     m = re.search(rf"^-\s*{re.escape(label)}:\s*(.+)$", md, re.M)
     return m.group(1).strip() if m else ""

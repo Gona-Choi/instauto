@@ -33,13 +33,15 @@
  ① 주제 추천 (공통, 3~5개 중 고르기)
         │
         ├─ reel_footage : 사진·영상 업로드 → ② 소재 분석 ──────────┐
-        ├─ reel_ai      : 주제·설명 → AI 장면 기획 → AI 생성 ────┼→ ③ 릴스 편집 ─┐
-        └─ carousel     : 주제 → 캐러셀 글쓰기 ───────────────────┼───────────────┤
+        ├─ reel_ai      : 주제 → 레퍼런스 5개 중 고르기(사람) → AI 장면 기획(+내 캐릭터) → AI 생성 ┼→ ③ 릴스 편집 ─┐
+        └─ carousel     : 주제(+기사 출처) → 캐러셀 글쓰기 ───┼───────────────┤
                           (정보가 부족하면 지어내지 않고 needs_input으로 질문)       │
                                                                                      ▼
  규칙 검사     [코드]      릴스: 글자 수·줄 수·컷 시간·지어낸 숫자 / 캐러셀: 장 수·줄 수·숫자마다 출처
         ▼
  ④ 검토        [LLM 판정]  형식별 루브릭 4항목, 기준 미달이면 만드는 단계로 되돌림 (최대 3번)
+        ▼
+ (캐러셀만)    [멈춤]      초안 확인: 승인하거나 이유를 적어 다시 쓰게 함 → (선택) AI 배경 이미지
         ▼
  사람 확인     [멈춤]      후킹(표지) 고르기, 자막(슬라이드) 고치기 → 피드백 기록
         ▼
@@ -49,7 +51,7 @@
 
 - 판단이 많은 단계(소재 분석, AI 장면 기획, 편집, 캐러셀 글쓰기)는 **하네스+스킬**, 나머지는 **코드**예요.
 - 떡상 게시물 RAG(비슷한 게시물 5개)는 릴스 편집과 캐러셀 글쓰기에서 같이 써요.
-- ① **주제 추천**은 만들기 전에 쓰는 기능이라 흐름 밖의 `GET /topics?k=5`예요.
+- ① **주제 추천**은 만들기 전에 쓰는 기능이라 흐름 밖의 `GET /topics?k=5`예요. AI 소식 카드뉴스는 `GET /topics/news`로 전날 소식 TOP5를 기사 출처와 함께 받아요 (매일 아침 자동 실행 가능).
 게시 후에는 **성과 기록**(24시간·72시간·7일 조회수)을 넣으면 내 기준선과 비교해 주고, 잘된 후킹 구조는 프로필에 규칙으로 쌓여요.
 
 ### 설계 원칙
@@ -81,13 +83,14 @@ http://localhost:8000/docs 를 열면 API를 눌러 보며 해 볼 수 있어요
 1. `POST /profile`로 스타일 프로필 저장
 2. 만들기 시작 (`POST /jobs`) → `job_id`
    - 내 사진·영상 릴스: 먼저 `POST /uploads`로 올리고 `{"format": "reel_footage", "upload_id": "..."}`
-   - AI 릴스: `{"format": "reel_ai", "topic": "겨울 니트 코디", "description": "크림색 울 니트"}`
-   - 캐러셀: `{"format": "carousel", "topic": "어제 나온 AI 소식"}`
-3. `GET /jobs/{id}`를 다시 부르면 `log`에 진행 상황이 쌓이고, `waiting_human`이 되면 후킹(표지) 후보가 보여요
-4. `POST /jobs/{id}/decision`으로 고르면 출력까지 끝나요. 캐러셀 이미지는 `GET /jobs/{id}/images/0`부터
+   - AI 릴스: (선택) `POST /character`로 내 캐릭터 저장 → `{"format": "reel_ai", "topic": "겨울 니트 코디", "description": "크림색 울 니트"}`
+   - 캐러셀: `GET /topics/news`에서 주제를 고르고 → `{"format": "carousel", "topic": "...", "sources": [...]}`
+3. `GET /jobs/{id}`를 다시 부르면 `log`에 진행 상황이 쌓여요. `waiting_human`이 되면 `waiting.type`을 보고 고르세요
+   (`pick_reference` 레퍼런스 고르기, `check_draft` 초안 확인, `pick_hook` 후킹·표지 고르기)
+4. `POST /jobs/{id}/decision`으로 답하면 이어서 진행해요. 캐러셀 이미지는 `GET /jobs/{id}/images/0`부터
 
 ```bash
-.venv/bin/python -m pytest -q   # 테스트 (LLM 없이 42개)
+.venv/bin/python -m pytest -q   # 테스트 (LLM 없이 46개)
 ```
 
 진짜 사진·영상으로 mp4까지 보고 싶으면 `.env`에서 `RENDER_VIDEO=true`로 바꾸세요.
@@ -105,18 +108,20 @@ instauto/
 │   │   ├── profile.py         style_profile.md, 피드백 루프
 │   │   ├── performance.py     게시 후 성과 기록, 기준선
 │   │   ├── formats.py         형식 3가지 (reel_footage, reel_ai, carousel)
-│   │   ├── topics.py          ① 주제 추천
+│   │   ├── topics.py          ① 주제 추천, AI 소식 TOP5
+│   │   ├── daily.py           매일 아침 AI 소식 자동 실행
 │   │   ├── graph/             LangGraph 뼈대와 노드
 │   │   │   ├── build.py         노드와 엣지 (흐름이 여기 고정)
 │   │   │   ├── state.py         노드끼리 주고받는 형식
-│   │   │   └── nodes/           analyze, ai_reel, carousel, edit, rule_check, review, human, render
+│   │   │   └── nodes/           analyze, reference, ai_reel, carousel, draft_check, edit, rule_check, review, human, render
 │   │   └── tools/             코드로 하는 도구
 │   │       ├── caption_rules.py  릴스 규칙 검사
 │   │       ├── carousel_rules.py 캐러셀 규칙 검사
 │   │       ├── caption_layout.py 자막 배치, 자막 PNG
 │   │       ├── render.py         편집 계획서 → mp4 (ffmpeg)
 │   │       ├── carousel_render.py 캐러셀 → 슬라이드 PNG
-│   │       ├── generate.py       AI 이미지·영상 생성 (AI 릴스)
+│   │       ├── generate.py       AI 이미지·영상 생성 (AI 릴스, 캐러셀 배경)
+│   │       ├── news.py           AI 소식 모으기 (구글 뉴스 RSS)
 │   │       ├── hooks.py          후킹 구조 17종
 │   │       ├── rag.py            떡상 게시물 검색
 │   │       └── trends.py         트렌드 데이터
@@ -141,19 +146,21 @@ instauto/
 
 - [x] 가짜 데이터로 형식 3가지(내 영상 릴스, AI 릴스, 캐러셀) 모두 처음부터 출력까지
 - [x] 캐러셀 규칙 검사(숫자마다 출처)와 1080×1350 슬라이드 이미지
+- [x] AI 릴스: 레퍼런스 5개 중 고르기(또는 직접 링크), 내 캐릭터 저장
+- [x] 캐러셀: 전날 AI 소식 TOP5(구글 뉴스, 출처 포함), 매일 아침 자동 실행, 초안 확인 단계, AI 배경 이미지
 - [x] 규칙 검사: 글자 수, 줄 수, 포인트 자막 횟수, 프리셋, 후킹 빈칸·지어낸 숫자, 컷 시간
 - [x] 자막 배치와 렌더링: 진짜 사진·영상으로 1080×1920 mp4 생성
 - [x] 승인 버전 규칙: 사람이 승인한 버전만 렌더링
 - [x] 스타일 프로필 피드백 루프, 게시 후 성과 기록과 기준선 비교
-- [x] 테스트 42개, GitHub Actions CI
+- [x] 테스트 46개, GitHub Actions CI
 
 **남은 것** (코드에 `TODO`로 표시돼 있어요)
 
 - [ ] 하네스에 진짜 모델 연결: `server/app/harness.py`의 `_run_real` (소재 분석, 편집)
 - [ ] 검토에 진짜 모델 연결: `server/app/graph/nodes/review.py`의 `_real_judge`
 - [ ] AI 생성 연결 (힉스필드 등): `server/app/tools/generate.py`의 `_generate_real`
-- [ ] AI 릴스: 레퍼런스 5개 중 고르기, 내 캐릭터 저장 ([members/jeongeun.md](members/jeongeun.md))
-- [ ] 캐러셀: 전날 AI 소식 수집, 매일 아침 자동 실행, 초안 확인 단계 추가 ([members/jiyoung.md](members/jiyoung.md))
+- [ ] AI 소식 거르기: 지금은 기사 제목 묶기라 자동 생성 기사가 섞여요. LLM으로 중요도 거르기, 해외·공식 블로그 피드 추가
+- [ ] 떡상 게시물 DB 채우기 (지금은 빈 양식이라 레퍼런스 후보가 안 나와요. 그동안은 직접 링크로)
 - [ ] 떡상 게시물 모으기, RAG 검색 개선 (단어 겹침 → 임베딩)
 - [ ] 주제 추천에 YouTube·네이버 트렌드 근거 붙이기: `server/app/tools/trends.py`
 - [ ] 프론트엔드 (`POST /jobs` 후 `GET /jobs/{id}`를 2~3초마다 불러서 진행 상황 보여주기)

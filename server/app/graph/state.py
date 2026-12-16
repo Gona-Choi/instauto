@@ -13,12 +13,17 @@ class ReelState(TypedDict, total=False):
     description: str          # 사용자가 쓴 상황 설명. AI 릴스는 옷·브랜드 등 사실 정보도 여기에
     files: list[dict]         # [{"name", "path", "kind": "image"|"video"}]. AI 릴스는 생성한 파일이 여기 쌓여요
     profile_md: str           # style_profile.md 내용
+    character_md: str         # AI 릴스: 내 캐릭터 설정 (POST /character)
+    sources: list[dict]       # 캐러셀: 근거 자료 [{"id", "url", "title", "published_at"}] (AI 소식 TOP5에서 넘어옴)
+    ai_images: bool           # 캐러셀: 슬라이드 배경을 AI로 생성할지
 
     # ② 소재 분석 결과
     scenes: list[dict]        # [{"file", "kind", "desc", "interest", "usable", "reason", "duration"}]
     needs_input: dict         # 소재가 부족하면 지어내지 않고 멈춤: {"questions": [...]}
 
-    # AI 릴스: 장면 기획 (프롬프트)
+    # AI 릴스: 레퍼런스 고르기 → 장면 기획 (프롬프트)
+    reference_candidates: list[dict]  # 비슷한 떡상 게시물 최대 5개
+    reference: dict | None            # 사람이 고른 레퍼런스 (후보 중 하나 또는 직접 넣은 링크)
     ai_plan: dict             # {"concept", "scenes": [{"desc", "prompt", "seconds"}], "ai_label": true}
 
     # ③ 만들기 결과 = 계획서 (렌더러가 그대로 실행)
@@ -35,6 +40,7 @@ class ReelState(TypedDict, total=False):
     reviews: Annotated[list[dict], operator.add]
 
     # 사람 확인, 렌더링
+    draft_ok: bool            # 캐러셀: 사람이 초안을 승인했는지
     decision: dict
     approval: dict            # {"revision", "approved_at", "edited"}: 사람이 승인한 계획서 버전
     result: dict

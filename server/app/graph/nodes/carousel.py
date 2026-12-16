@@ -26,15 +26,18 @@ def _mock(payload: dict) -> dict:
         return {"status": "needs_input", "questions": ["어떤 주제로 캐러셀을 만들까요? 주제 추천(GET /topics)에서 골라도 돼요."]}
     t = _short(topic)
     improved = bool(payload.get("feedback"))
+    src = [{"id": f"S{i + 1}", **{k: s.get(k) for k in ("url", "title", "published_at")}}
+           for i, s in enumerate(payload.get("sources") or [])][:3]
+    sid = [s["id"] for s in src]
     cands = [{"text": v[1 if improved else 0].format(t=t), "type": k, "why": v[2]} for k, v in MOCK_COVERS.items()]
     slides = [
         {"title": "왜 지금일까", "body": f"{t} 이야기가\n요즘 자주 보여요", "source_ids": []},
-        {"title": "핵심 하나", "body": "가장 먼저 알아야 할\n한 가지를 정리했어요", "source_ids": []},
-        {"title": "핵심 둘", "body": "많이 헷갈리는 부분을\n짧게 풀었어요", "source_ids": []},
+        {"title": "핵심 하나", "body": "가장 먼저 알아야 할\n한 가지를 정리했어요", "source_ids": sid[:1]},
+        {"title": "핵심 둘", "body": "많이 헷갈리는 부분을\n짧게 풀었어요", "source_ids": sid[1:2]},
         {"title": "오늘 해 볼 것", "body": "저장해 두고\n하나씩 해 보세요", "source_ids": []},
     ]
     return {"hook_candidates": cands, "hook": cands[0], "style_preset": payload["style_preset"],
-            "content_type": "info", "slides": slides, "sources": [],
+            "content_type": "info", "slides": slides, "sources": src,
             "caption": f"{topic} 정리 (가짜 본문)", "hashtags": ["#정보", "#캐러셀"]}
 
 
@@ -46,6 +49,7 @@ def write_carousel(state: ReelState) -> dict:
                                 prefer_hooks=hook_types_from_profile(md)) if topic else []
     payload = {
         "topic": topic, "description": state.get("description", ""), "profile_md": md,
+        "sources": state.get("sources", []),   # 근거 자료 (AI 소식 TOP5 등). 사실은 여기 있는 것만
         "hook_types": hook_types_from_profile(md), "hook_structures": hooks.load()["structures"],
         "style_preset": preset_from_profile(md), "refs": refs,
         "feedback": (state.get("review") or {}).get("feedback"), "violations": state.get("violations", []),
@@ -58,7 +62,9 @@ def write_carousel(state: ReelState) -> dict:
     plan = {**plan, "revision": revision}
     round_ = state.get("review_round", 0)
     msg = f"캐러셀 작성 (표지 후보 {len(plan.get('hook_candidates', []))}개, 슬라이드 {len(plan.get('slides', []))}장, 참고 게시물 {len(refs)}개)"
-    if round_:
+    if (state.get("review") or {}).get("by") == "human":
+        msg = "사람 피드백 반영해서 다시 작성: " + msg
+    elif round_:
         msg = f"검토 피드백 반영해서 다시 작성 ({round_ + 1}차): " + msg
     return {"plan": plan, "revision": revision, "refs": refs, "needs_input": None, "log": log("캐러셀 글쓰기", msg)}
 

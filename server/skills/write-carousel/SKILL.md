@@ -8,6 +8,7 @@ description: 주제로 인스타그램 캐러셀(표지 + 슬라이드 3~10장)�
 ## 입력 (payload)
 - `topic`: 주제 (주제 추천에서 고른 것 등)
 - `description`: 사용자가 준 설명과 사실 정보
+- `sources`: 근거 자료 목록(`url`, `title`, `published_at`). AI 소식 TOP5에서 넘어온다. **사실은 여기 있는 것만** 쓰고, 출력의 `sources`에 `S1`, `S2`처럼 id를 붙여 옮긴다
 - `profile_md`: style_profile.md. 말투, 이모지, 금지 표현을 따른다
 - `hook_types`, `hook_structures`: 표지 문구에 쓸 후킹 구조 (릴스와 같은 17종)
 - `style_preset`: 글꼴·색 프리셋. 바꾸지 않는다

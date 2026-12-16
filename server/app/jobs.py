@@ -48,13 +48,15 @@ def _run(job_id: str, graph_input) -> None:
 
 
 def start_job(user_id: str, files: list[dict], description: str, profile_md: str,
-              fmt: str = "reel_footage", topic: str = "") -> str:
+              fmt: str = "reel_footage", topic: str = "", character_md: str = "",
+              sources: list[dict] | None = None, ai_images: bool = False) -> str:
     job_id = uuid.uuid4().hex[:12]
     with _lock:
         _jobs[job_id] = {"job_id": job_id, "user_id": user_id, "format": fmt, "status": "queued", "created_at": _now(),
                          "updated_at": _now(), "waiting": None, "error": None}
     state = {"job_id": job_id, "user_id": user_id, "format": fmt, "topic": topic, "files": files, "description": description,
-             "profile_md": profile_md, "review_round": 0, "reviews": [], "log": []}
+             "profile_md": profile_md, "character_md": character_md, "sources": sources or [],
+             "ai_images": ai_images, "review_round": 0, "reviews": [], "log": []}
     threading.Thread(target=_run, args=(job_id, state), daemon=True).start()
     return job_id
 

@@ -47,11 +47,11 @@ def review(state: ReelState) -> dict:
 
 
 def route_after_review(state: ReelState) -> str:
-    """target 'edit' → 형식의 만드는 단계, 'analyze' → 형식의 첫 단계(소재 분석 / AI 기획 / 캐러셀 글쓰기)."""
+    """target 'edit' → 형식의 만드는 단계, 'analyze' → 처음부터 다시(소재 분석 / AI 장면 기획 / 캐러셀 글쓰기)."""
     target = (state.get("review") or {}).get("target")
     fmt = get_format(state.get("format"))
     if target == "edit":
         return fmt["creator"]
     if target == "analyze":
-        return fmt["first"]
-    return "human_pick"
+        return fmt["redo"]
+    return "check_draft" if state.get("format") == "carousel" else "human_pick"

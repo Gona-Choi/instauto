@@ -26,10 +26,13 @@ PASS_SCORE = float(os.getenv("PASS_SCORE", "4.0"))
 # 학습 기록: 같은 신호가 몇 번 반복되면 style_profile.md 규칙으로 올릴지
 PROMOTE_AFTER = int(os.getenv("PROMOTE_AFTER", "3"))
 
+# 매일 아침 AI 소식 TOP5 만들기 (한국 시간, 예: 08:00). 비우면 자동 실행 안 함
+DAILY_NEWS_AT = os.getenv("DAILY_NEWS_AT", "").strip()
+
 PRESETS_PATH = Path(os.getenv("PRESETS_PATH", ROOT_DIR / "presets" / "caption_presets.json"))
 VIRAL_CSV_PATH = Path(os.getenv("VIRAL_CSV_PATH", ROOT_DIR / "data" / "viral_posts.csv"))
 SKILLS_DIR = SERVER_DIR / "skills"
 STORAGE_DIR = Path(os.getenv("STORAGE_DIR", SERVER_DIR / "storage"))  # 나중에 Supabase Storage로 교체
 
-for sub in ("uploads", "profiles", "feedback", "results", "performance"):
+for sub in ("uploads", "profiles", "feedback", "results", "performance", "daily"):
     (STORAGE_DIR / sub).mkdir(parents=True, exist_ok=True)

@@ -6,6 +6,7 @@ TODO: LLM이 '내 카테고리·소재로 만들 수 있는가'로 거르기 + Y
 from datetime import date
 
 from .config import MOCK_MODE
+from .tools.news import fetch_ai_news, top_stories
 from .tools.trends import get_trending_searches
 
 CATEGORY_WORDS = {
@@ -33,3 +34,20 @@ def suggest_topics(category: str = "일상 브이로그", k: int = 3) -> dict:
         topics.append({"topic": t, "reason": "계절 주제 (가짜 추천, LLM 연결 전)" if MOCK_MODE else "계절 주제", "source": "seasonal"})
     return {"category": category, "topics": topics[:k], "trending_checked": len(trending),
             "filtered_out": len(trending) - len(matched)}
+
+
+MOCK_NEWS = [
+    "새 AI 모델 공개 소식", "AI 반도체 투자 소식", "생성형 AI 저작권 논의", "AI 에이전트 업무 도입 사례", "AI 영상 생성 서비스 업데이트",
+]
+
+
+def suggest_news_topics(k: int = 5, hours: int = 30) -> dict:
+    """전날 AI 소식 TOP5. 기사 제목·링크·발행 시각을 sources 로 같이 줘요 → 캐러셀 job 의 sources 로 넘기면 돼요."""
+    articles = fetch_ai_news(hours=hours)
+    stories = top_stories(articles, k=k)
+    topics = [{"topic": s["topic"], "reason": f"최근 {hours}시간 기사 {s['coverage']}건", "source": "google_news",
+               "coverage": s["coverage"], "sources": s["sources"]} for s in stories]
+    if MOCK_MODE and len(topics) < k:
+        for t in MOCK_NEWS[: k - len(topics)]:
+            topics.append({"topic": t, "reason": "가짜 소식 (뉴스를 못 가져왔을 때)", "source": "mock", "coverage": 0, "sources": []})
+    return {"category": "AI·테크", "topics": topics[:k], "articles_checked": len(articles)}

@@ -2,13 +2,14 @@
 
 1장: 표지 (hook.text, 프리셋 intro 글꼴·색)
 2장~: 슬라이드 (제목 + 본문 + 쪽 번호, 출처가 있으면 아래에 출처 표시)
+plan["backgrounds"](AI 배경 이미지, 표지부터 순서대로)가 있으면 깔고 밝은 막을 덮어 글자가 읽히게 해요.
 글꼴은 자막 프리셋(style_preset)의 intro(제목)·main(본문) 글꼴을 그대로 써요. 파일이 없으면 Pretendard로 대체해요.
 """
 from __future__ import annotations
 
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 
 from . import presets
 from .caption_layout import _font, _rgba, resolve_font
@@ -42,6 +43,15 @@ def _text_block(draw, lines, font_path, px, x, y, fill, gap=1.35, anchor="la") -
     return y
 
 
+def _canvas(backgrounds: list[str], i: int) -> Image.Image:
+    """배경 이미지가 있으면 4:5로 잘라 깔고, 글자가 읽히게 밝은 막을 한 겹 덮어요."""
+    if i < len(backgrounds) and backgrounds[i] and Path(backgrounds[i]).exists():
+        bg = ImageOps.fit(Image.open(backgrounds[i]).convert("RGB"), (W, H))
+        veil = Image.new("RGB", (W, H), BG)
+        return Image.blend(bg, veil, 0.72)
+    return Image.new("RGB", (W, H), BG)
+
+
 def render_carousel(plan: dict, out_dir: Path) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     preset = presets.get_caption_preset(plan.get("style_preset", "")) or {}
@@ -56,9 +66,10 @@ def render_carousel(plan: dict, out_dir: Path) -> dict:
     slides = plan.get("slides") or []
     total = len(slides) + 1
     paths = []
+    backgrounds = plan.get("backgrounds") or []
 
     # 표지
-    img = Image.new("RGB", (W, H), BG)
+    img = _canvas(backgrounds, 0)
     d = ImageDraw.Draw(img)
     cover = _lines((plan.get("hook") or {}).get("text", ""))
     px = _fit_px(d, cover, title_font, 120, W - 2 * MARGIN)
@@ -71,7 +82,7 @@ def render_carousel(plan: dict, out_dir: Path) -> dict:
 
     # 본문 슬라이드
     for i, s in enumerate(slides, 2):
-        img = Image.new("RGB", (W, H), BG)
+        img = _canvas(backgrounds, i - 1)
         d = ImageDraw.Draw(img)
         d.text((MARGIN, MARGIN), f"{i:02d} / {total:02d}", font=_font(str(body_font), 34), fill=SUB, anchor="la")
         title = _lines(s.get("title", ""))

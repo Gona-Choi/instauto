@@ -10,11 +10,13 @@ from pydantic import BaseModel, Field
 
 from . import formats, jobs, performance
 from .config import MOCK_MODE, STORAGE_DIR
-from .profile import load_profile, record_event, save_profile
+from .profile import load_character, load_profile, record_event, save_character, save_profile
 from .tools import hooks
+from .daily import get_daily, start_scheduler
 from .topics import suggest_topics
 
 app = FastAPI(title="인스타 콘텐츠 에이전트 서버", version="0.2.0")
+start_scheduler()  # DAILY_NEWS_AT 이 있으면 매일 아침 AI 소식 TOP5를 만들어 둬요
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"], allow_methods=["*"], allow_headers=["*"])
 
 MAX_FILES = 20
@@ -28,15 +30,36 @@ class ProfileIn(BaseModel):
     markdown: str = Field(..., description="온보딩에서 만든 style_profile.md 내용")
 
 
+class CharacterIn(BaseModel):
+    user_id: str = "demo"
+    markdown: str = Field(..., description="AI 릴스에 쓰는 내 캐릭터: 외모, 분위기, 자주 입는 스타일, 하지 않을 것")
+
+
+class SourceIn(BaseModel):
+    url: str
+    title: str = ""
+    published_at: str | None = None
+
+
 class JobIn(BaseModel):
     user_id: str = "demo"
     format: str = Field(formats.DEFAULT_FORMAT, description="reel_footage(내 사진·영상 릴스) | reel_ai(AI 생성 릴스) | carousel(캐러셀)")
     upload_id: str | None = Field(None, description="reel_footage는 꼭 필요해요")
     topic: str = Field("", description="주제. carousel, reel_ai의 출발점 (GET /topics에서 고른 것 등)")
     description: str = Field("", description="상황 설명. reel_ai는 옷·브랜드 등 사실 정보도 여기에 (없는 건 지어내지 않아요)")
+    sources: list[SourceIn] = Field(default_factory=list, description="carousel: 근거 자료 (GET /topics/news 결과의 sources를 그대로)")
+    ai_images: bool = Field(False, description="carousel: 슬라이드 배경을 AI로 생성 (실제 모드에선 비용이 들어요)")
 
 
 class DecisionIn(BaseModel):
+    """멈춘 단계(waiting.type)에 맞는 값만 보내면 돼요.
+    pick_hook: hook_index, hook_text, caption_edits / pick_reference: reference_index, reference_url, reference_note
+    check_draft: approve, feedback, caption_edits"""
+    reference_index: int | None = None
+    reference_url: str | None = None
+    reference_note: str | None = None
+    approve: bool = True
+    feedback: str | None = None
     hook_index: int = 0
     hook_text: str | None = None                      # 후킹을 직접 고쳤으면
     caption_edits: dict[str, str] = Field(default_factory=dict)  # {"번호(0부터)": "고친 글"} 릴스: 컷 자막, 캐러셀: 슬라이드 본문
@@ -93,10 +116,28 @@ def get_profile(user_id: str):
     return {"user_id": user_id, "markdown": load_profile(user_id)}
 
 
+@app.post("/character")
+def put_character(body: CharacterIn):
+    save_character(body.user_id, body.markdown)
+    return {"saved": True}
+
+
+@app.get("/character/{user_id}")
+def get_character(user_id: str):
+    return {"user_id": user_id, "markdown": load_character(user_id)}
+
+
 @app.get("/topics")
 def topics(category: str = "일상 브이로그", k: int = 3):
     """주제 후보 k개 (1~5). 팀원마다 쓰는 개수가 달라요: members/*.md 참고"""
     return suggest_topics(category, k=max(1, min(k, 5)))
+
+
+@app.get("/topics/news")
+def news_topics(k: int = 5, refresh: bool = False):
+    """전날 AI 소식 TOP k (기본 5). 하루 한 번 만들어 저장해 두고 다시 쓰고, refresh=true면 새로 모아요.
+    각 주제의 sources 를 POST /jobs (format=carousel) 의 sources 로 넘기면 출처가 달린 카드뉴스가 돼요."""
+    return get_daily(k=max(1, min(k, 10)), refresh=refresh)
 
 
 @app.post("/topics/feedback")
@@ -156,7 +197,9 @@ def create_job(body: JobIn):
     if formats.FORMATS[body.format]["needs_upload"] and not files:
         raise HTTPException(400, "사진·영상을 먼저 올려 주세요 (POST /uploads → upload_id)")
     job_id = jobs.start_job(body.user_id, files, body.description, load_profile(body.user_id),
-                            fmt=body.format, topic=body.topic)
+                            fmt=body.format, topic=body.topic,
+                            character_md=load_character(body.user_id) if body.format == "reel_ai" else "",
+                            sources=[s.model_dump() for s in body.sources], ai_images=body.ai_images)
     return {"job_id": job_id}
 
 

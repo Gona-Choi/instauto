@@ -26,6 +26,7 @@ def human_pick(state: ReelState) -> dict:
                     else "표지 문구를 고르고, 고칠 슬라이드 본문이 있으면 고쳐 주세요."),
         "hook_candidates": plan.get("hook_candidates", []),
         items_key: plan.get(items_key, []),
+        "backgrounds": plan.get("backgrounds", []),
         "review": state.get("review"),
     })
 

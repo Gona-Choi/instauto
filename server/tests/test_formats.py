@@ -33,12 +33,22 @@ def test_footage_reel_still_needs_upload():
     assert client.post("/jobs", json={"format": "tiktok"}).status_code == 400
 
 
+def _approve_draft(job_id):
+    j = _wait(job_id, "waiting_human")
+    assert j["waiting"]["type"] == "check_draft"
+    client.post(f"/jobs/{job_id}/decision", json={"approve": True})
+    j = _wait(job_id, "waiting_human")
+    assert j["waiting"]["type"] == "pick_hook"
+    return j
+
+
 def test_carousel_flow_to_slide_images():
     job_id = client.post("/jobs", json={"user_id": "f1", "format": "carousel", "topic": "겨울 니트 고르는 법"}).json()["job_id"]
     j = _wait(job_id, "waiting_human")
     assert [l["step"] for l in j["log"]] == ["캐러셀 글쓰기", "규칙 검사", "검토", "캐러셀 글쓰기", "규칙 검사", "검토"]
-    assert j["waiting"]["format"] == "carousel" and len(j["waiting"]["slides"]) == 4
-    assert len(j["waiting"]["hook_candidates"]) == 3
+    assert j["waiting"]["type"] == "check_draft" and len(j["waiting"]["slides"]) == 4
+    j = _approve_draft(job_id)
+    assert j["waiting"]["format"] == "carousel" and len(j["waiting"]["hook_candidates"]) == 3
 
     client.post(f"/jobs/{job_id}/decision", json={"hook_index": 1, "caption_edits": {"0": "요즘 니트 이야기가\n자주 보여요"}})
     j = _wait(job_id, "done")
@@ -59,11 +69,18 @@ def test_carousel_without_topic_asks():
 
 
 def test_ai_reel_flow_generates_scenes():
+    client.post("/character", json={"user_id": "f3", "markdown": "# 내 캐릭터\n- 20대, 단발, 미니멀 스타일"})
     job_id = client.post("/jobs", json={"user_id": "f3", "format": "reel_ai", "topic": "겨울 니트 코디",
                                         "description": "크림색 울 니트"}).json()["job_id"]
     j = _wait(job_id, "waiting_human")
+    assert j["waiting"]["type"] == "pick_reference"
+    client.post(f"/jobs/{job_id}/decision", json={"reference_url": "https://www.instagram.com/reel/example/",
+                                                   "reference_note": "걸어가며 옷 바뀌는 전환"})
+    j = _wait(job_id, "waiting_human")
+    assert j["waiting"]["type"] == "pick_hook"
     steps = [l["step"] for l in j["log"]]
-    assert steps[:3] == ["AI 장면 기획", "AI 생성", "편집"]
+    assert steps[:5] == ["레퍼런스 찾기", "레퍼런스 고르기", "AI 장면 기획", "AI 생성", "편집"]
+    assert "내 캐릭터" in j["log"][2]["message"] and "직접 넣은 레퍼런스" in j["log"][2]["message"]
     assert steps.count("편집") == 2                             # 검토가 편집으로 한 번 되돌림 (AI 생성은 다시 안 함)
     clips = j["plan"]["clips"]
     assert clips and all(c["file"].startswith("ai_") for c in clips)
@@ -75,16 +92,16 @@ def test_ai_reel_flow_generates_scenes():
 def test_ai_reel_without_subject_asks():
     job_id = client.post("/jobs", json={"user_id": "f4", "format": "reel_ai"}).json()["job_id"]
     j = _wait(job_id, "needs_input")
-    assert [l["step"] for l in j["log"]] == ["AI 장면 기획"]
+    assert [l["step"] for l in j["log"]] == ["레퍼런스 찾기"]
 
 
 def test_review_target_maps_to_format_steps():
     from app.graph.nodes.review import route_after_review
     r = lambda fmt, t: route_after_review({"format": fmt, "review": {"target": t}})
     assert (r("reel_footage", "edit"), r("reel_footage", "analyze")) == ("edit", "analyze")
-    assert (r("reel_ai", "edit"), r("reel_ai", "analyze")) == ("edit", "ai_plan")
+    assert (r("reel_ai", "edit"), r("reel_ai", "analyze")) == ("edit", "ai_plan")   # 레퍼런스는 다시 안 고름
     assert (r("carousel", "edit"), r("carousel", "analyze")) == ("write_carousel", "write_carousel")
-    assert r("carousel", None) == "human_pick"
+    assert r("carousel", None) == "check_draft" and r("reel_ai", None) == "human_pick"
 
 
 def test_carousel_rules():
@@ -105,7 +122,7 @@ def test_carousel_rules():
 
 def test_performance_uses_job_format():
     job_id = client.post("/jobs", json={"user_id": "f5", "format": "carousel", "topic": "연말 선물"}).json()["job_id"]
-    _wait(job_id, "waiting_human")
+    _approve_draft(job_id)
     client.post(f"/jobs/{job_id}/decision", json={"hook_index": 0})
     _wait(job_id, "done")
     r = client.post("/performance/reels", json={"user_id": "f5", "posted_at": "2026-12-15T19:00", "job_id": job_id}).json()
@@ -115,3 +132,63 @@ def test_performance_uses_job_format():
 def test_topics_top5():
     assert len(client.get("/topics", params={"category": "AI·테크", "k": 5}).json()["topics"]) == 5
     assert len(client.get("/topics", params={"k": 99}).json()["topics"]) == 5
+
+
+
+def test_ai_reel_pick_reference_from_candidates():
+    # conftest 의 가짜 떡상 DB: P001(카페·맛집, 사회적 증거)
+    job_id = client.post("/jobs", json={"user_id": "f6", "format": "reel_ai", "topic": "카페 디저트",
+                                        "description": "비 오는 날 골목 카페"}).json()["job_id"]
+    j = _wait(job_id, "waiting_human")
+    cands = j["waiting"]["candidates"]
+    assert cands and cands[0]["id"] == "P001"
+    client.post(f"/jobs/{job_id}/decision", json={"reference_index": 0})
+    j = _wait(job_id, "waiting_human")
+    assert "레퍼런스 1번 선택" in j["log"][1]["message"]
+    assert "캐릭터" not in j["log"][2]["message"]          # 캐릭터를 저장 안 한 사람
+
+
+def test_carousel_draft_reject_goes_back_and_edits():
+    job_id = client.post("/jobs", json={"user_id": "f7", "format": "carousel", "topic": "AI 영상 도구"}).json()["job_id"]
+    _wait(job_id, "waiting_human")
+    client.post(f"/jobs/{job_id}/decision", json={"approve": False, "feedback": "2번 슬라이드가 어려워요"})
+    j = _wait(job_id, "waiting_human")
+    steps = [l["step"] for l in j["log"]]
+    assert steps[6] == "초안 확인" and steps[7] == "캐러셀 글쓰기"      # 사람이 되돌림 → 다시 쓰기
+    assert "사람 피드백" in j["log"][7]["message"] or "다시 작성" in j["log"][7]["message"]
+    assert j["waiting"]["type"] == "check_draft"
+    client.post(f"/jobs/{job_id}/decision", json={"approve": True, "caption_edits": {"1": "쉽게 다시\n정리했어요"}})
+    j = _wait(job_id, "waiting_human")
+    assert j["waiting"]["type"] == "pick_hook"
+    assert j["waiting"]["slides"][1]["body"] == "쉽게 다시\n정리했어요"
+
+
+def test_carousel_with_news_sources_and_ai_backgrounds():
+    sources = [{"url": "https://news.example/1", "title": "새 모델 공개", "published_at": "2026-12-16T09:00+09:00"},
+               {"url": "https://news.example/2", "title": "업계 반응"}]
+    job_id = client.post("/jobs", json={"user_id": "f8", "format": "carousel", "topic": "새 AI 모델 공개",
+                                        "sources": sources, "ai_images": True}).json()["job_id"]
+    j = _approve_draft(job_id)
+    assert [l["step"] for l in j["log"]][-1] == "AI 배경 이미지"
+    assert len(j["waiting"]["backgrounds"]) == 5
+    client.post(f"/jobs/{job_id}/decision", json={"hook_index": 0})
+    j = _wait(job_id, "done")
+    plan = client.get(f"/jobs/{job_id}/result").json()["plan"]
+    assert [s["id"] for s in plan["sources"]] == ["S1", "S2"]
+    assert plan["slides"][1]["source_ids"] == ["S1"]
+    assert Image.open(j["result"]["images"][2]).size == (1080, 1350)
+
+
+def test_news_topics_cluster_and_cache(monkeypatch):
+    from app import topics
+    arts = [
+        {"title": "오픈AI 새 모델 공개 성능 향상", "url": "u1", "source": "A", "published_at": "2026-12-16T01:00:00+00:00"},
+        {"title": "오픈AI 새 모델 써 보니", "url": "u2", "source": "B", "published_at": "2026-12-16T02:00:00+00:00"},
+        {"title": "AI 반도체 수출 늘어", "url": "u3", "source": "C", "published_at": "2026-12-16T03:00:00+00:00"},
+    ]
+    monkeypatch.setattr(topics, "fetch_ai_news", lambda hours=30: arts)
+    r = client.get("/topics/news", params={"k": 2, "refresh": True}).json()
+    assert r["topics"][0]["coverage"] == 2 and len(r["topics"][0]["sources"]) == 2
+    assert r["topics"][1]["topic"] == "AI 반도체 수출 늘어"
+    assert r["cached"] is False
+    assert client.get("/topics/news", params={"k": 2}).json()["cached"] is True   # 하루 한 번만 모음

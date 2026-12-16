@@ -25,8 +25,16 @@ cp .env.example .env
 | format | 만드는 단계 | 출력 | 필요한 입력 |
 |---|---|---|---|
 | `reel_footage` (기본) | 소재 분석 → 릴스 편집 | mp4 | `upload_id` |
-| `reel_ai` | AI 장면 기획(`skills/plan-ai-reel`) → AI 생성(`app/tools/generate.py`) → 릴스 편집 | mp4 | `topic` 또는 `description` |
-| `carousel` | 캐러셀 글쓰기(`skills/write-carousel`) | 1080x1350 PNG + 본문·해시태그 | `topic` |
+| `reel_ai` | 레퍼런스 찾기 → **레퍼런스 고르기(멈춤)** → AI 장면 기획(`skills/plan-ai-reel`, +내 캐릭터) → AI 생성(`app/tools/generate.py`) → 릴스 편집 | mp4 | `topic` 또는 `description` |
+| `carousel` | 캐러셀 글쓰기(`skills/write-carousel`) → 규칙 검사 → 검토 → **초안 확인(멈춤)** → (`ai_images`면 AI 배경) | 1080x1350 PNG + 본문·해시태그 | `topic` (+ `sources`) |
+
+### 멈추는 단계 (`status: waiting_human`, `waiting.type`)
+
+| waiting.type | 언제 | `POST /jobs/{id}/decision`에 보낼 것 |
+|---|---|---|
+| `pick_reference` | AI 릴스, 장면 기획 전 | `{"reference_index": 0}` 또는 `{"reference_url": "...", "reference_note": "따라 할 점"}` |
+| `check_draft` | 캐러셀, 이미지 만들기 전 | `{"approve": true, "caption_edits": {"0": "고친 본문"}}` 또는 `{"approve": false, "feedback": "다시 쓸 이유"}` |
+| `pick_hook` | 모든 형식, 출력 직전 (최종 확인) | `{"hook_index": 1, "caption_edits": {"0": "고친 자막/본문"}}` |
 
 아래 흐름은 `reel_footage` 기준이에요. 다른 형식도 규칙 검사부터는 같아요 (`app/graph/build.py` 참고).
 
@@ -47,6 +55,12 @@ POST /jobs
 
 ① 주제 선정은 업로드 전에 쓰는 기능이라 그래프 밖 `GET /topics`예요.
 
+## 매일 아침 AI 소식
+
+`.env`에 `DAILY_NEWS_AT=08:00`을 적으면 서버가 켜져 있는 동안 매일 그 시각(한국 시간)에 전날 AI 소식 TOP5를 만들어
+`storage/daily/`에 저장해요. 서버를 계속 켜 둘 수 없으면 cron이나 GitHub Actions 예약 실행으로 `python -m app.daily`를 돌려도 돼요.
+지금은 구글 뉴스 RSS의 기사 제목을 묶어서 많이 다뤄진 순으로 고르는 단순한 방식이라, 자동 생성 기사가 섞일 수 있어요 (LLM 거르기 TODO).
+
 ## API
 
 | 주소 | 하는 일 |
@@ -55,9 +69,12 @@ POST /jobs
 | `GET /profile/{user_id}` | 프로필 보기 (학습 기록 포함) |
 | `GET /formats` | 만들 수 있는 형식 목록 |
 | `GET /topics?category=카페·맛집&k=5` | 오늘의 주제 k개 (기본 3, 최대 5) |
+| `GET /topics/news?k=5` | 전날 AI 소식 TOP5 (기사 링크가 `sources`로 붙어요). 하루 한 번 만들어 저장, `refresh=true`면 새로 |
+| `POST /character` | AI 릴스용 내 캐릭터 저장 |
+| `GET /character/{user_id}` | 내 캐릭터 보기 |
 | `POST /topics/feedback` | 주제 거절 기록 (피드백 루프) |
 | `POST /uploads` | 사진·영상 올리기 (최대 20개, 개당 100MB) |
-| `POST /jobs` | 만들기 시작 `{"format", "upload_id", "topic", "description"}` → `job_id` |
+| `POST /jobs` | 만들기 시작 `{"format", "upload_id", "topic", "description", "sources", "ai_images"}` → `job_id` |
 | `GET /jobs/{id}` | 진행 상태, 단계별 기록(`log`), 검토 점수(`reviews`), 계획서 |
 | `POST /jobs/{id}/decision` | 사람 확인: `{"hook_index": 1, "caption_edits": {"0": "고친 자막"}}` |
 | `GET /jobs/{id}/result` | 완성 결과 (`result.video_path`, `result.caption_warnings`) |

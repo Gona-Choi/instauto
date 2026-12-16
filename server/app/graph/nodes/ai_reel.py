@@ -1,6 +1,7 @@
 """AI 릴스 (예: 패션 AI 릴스). 담당: ______
 
-ai_plan     [하네스+스킬: skills/plan-ai-reel]  주제·설명 → 장면 기획(장면 설명 + 생성 프롬프트)
+(앞 단계: reference.py 의 ai_refs → pick_reference 에서 레퍼런스를 골라요)
+ai_plan     [하네스+스킬: skills/plan-ai-reel]  주제·설명 + 레퍼런스 + 내 캐릭터 → 장면 기획(장면 설명 + 생성 프롬프트)
 ai_generate [코드: app/tools/generate.py]       장면마다 이미지·영상 생성 → files, scenes
 그다음은 내 영상 릴스와 같은 edit(릴스 편집) → 규칙 검사 → 검토 → 사람 확인 → mp4 렌더링이에요.
 """
@@ -14,10 +15,13 @@ def _mock(payload: dict) -> dict:
     subject = payload.get("topic") or payload.get("description")
     if not subject:
         return {"status": "needs_input", "questions": ["어떤 주제나 옷으로 만들까요? (예: 겨울 니트 3가지 코디)"]}
+    ref = payload.get("reference") or {}
+    who = "내 캐릭터" if payload.get("character_md") else "모델"
+    pattern = ref.get("hook_structure") or ("직접 넣은 레퍼런스" if ref.get("link") else "기본 구성")
     return {
-        "concept": f"{subject} (가짜 기획)",
+        "concept": f"{subject}, {who}, {pattern} 구성 따라가기 (가짜 기획)",
         "scenes": [
-            {"desc": f"{subject} 전신 착용 컷", "prompt": f"full body shot, {subject}, street, natural light, 9:16", "seconds": 1.5},
+            {"desc": f"{who}의 {subject} 전신 착용 컷", "prompt": f"full body shot, {subject}, street, natural light, 9:16", "seconds": 1.5},
             {"desc": f"{subject} 소재 클로즈업", "prompt": f"close-up texture, {subject}, soft light, 9:16", "seconds": 1.5},
             {"desc": f"{subject} 다른 각도", "prompt": f"side angle, {subject}, city background, 9:16", "seconds": 1.5},
             {"desc": f"{subject} 마무리 컷", "prompt": f"walking away, {subject}, golden hour, 9:16", "seconds": 1.5},
@@ -28,7 +32,8 @@ def _mock(payload: dict) -> dict:
 
 def ai_plan(state: ReelState) -> dict:
     payload = {"topic": state.get("topic", ""), "description": state.get("description", ""),
-               "profile_md": state.get("profile_md", ""),
+               "profile_md": state.get("profile_md", ""), "character_md": state.get("character_md", ""),
+               "reference": state.get("reference"),
                "feedback": (state.get("review") or {}).get("feedback")}
     plan = run_skill("plan-ai-reel", payload, _mock)
     ask = needs_input_of(plan)
