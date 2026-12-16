@@ -17,3 +17,9 @@ server/storage/
 
 # macOS
 .DS_Store
+
+# 폰트: 재배포 자유(OFL)인 것만 올려요. 나머지는 assets/fonts/README.md 보고 각자 받기
+assets/fonts/*
+!assets/fonts/README.md
+!assets/fonts/Pretendard-Bold.woff2
+!assets/fonts/Paperlogy-4Regular.woff2
