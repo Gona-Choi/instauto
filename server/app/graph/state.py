@@ -8,15 +8,22 @@ class ReelState(TypedDict, total=False):
     # 입력
     job_id: str
     user_id: str
-    description: str          # 사용자가 쓴 한 줄 상황 설명
-    files: list[dict]         # [{"name", "path", "kind": "image"|"video"}]
+    format: str               # reel_footage | reel_ai | carousel (app/formats.py)
+    topic: str                # 주제 (주제 추천에서 골랐거나 직접 입력). 캐러셀·AI 릴스의 출발점
+    description: str          # 사용자가 쓴 상황 설명. AI 릴스는 옷·브랜드 등 사실 정보도 여기에
+    files: list[dict]         # [{"name", "path", "kind": "image"|"video"}]. AI 릴스는 생성한 파일이 여기 쌓여요
     profile_md: str           # style_profile.md 내용
 
     # ② 소재 분석 결과
     scenes: list[dict]        # [{"file", "kind", "desc", "interest", "usable", "reason", "duration"}]
     needs_input: dict         # 소재가 부족하면 지어내지 않고 멈춤: {"questions": [...]}
 
-    # ③ 편집 결과 = 편집 계획서 (렌더러가 그대로 실행)
+    # AI 릴스: 장면 기획 (프롬프트)
+    ai_plan: dict             # {"concept", "scenes": [{"desc", "prompt", "seconds"}], "ai_label": true}
+
+    # ③ 만들기 결과 = 계획서 (렌더러가 그대로 실행)
+    #   릴스: {"hook", "hook_candidates", "clips", "style_preset", ...}
+    #   캐러셀: {"hook"(표지), "hook_candidates", "slides", "sources", "caption", "hashtags", "style_preset"}
     plan: dict                # plan["revision"]: 계획서가 바뀔 때마다 1씩 올라가요
     revision: int             # 지금 계획서 버전
     refs: list[dict]          # RAG로 찾은 비슷한 떡상 게시물 (최대 5개)

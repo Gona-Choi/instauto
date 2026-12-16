@@ -10,17 +10,22 @@ from datetime import datetime, timezone
 from langgraph.types import interrupt
 
 from ...profile import promote_rules, record_event
-from ...tools.caption_rules import check_plan
+from ...formats import is_reel
+from .rule_check import check_for
 from ..state import ReelState, log
 
 
 def human_pick(state: ReelState) -> dict:
     plan = state.get("plan", {})
+    reel = is_reel(state.get("format"))
+    items_key, text_key = ("clips", "caption") if reel else ("slides", "body")
     decision = interrupt({
         "type": "pick_hook",
-        "message": "후킹 문구를 고르고, 고칠 자막이 있으면 고쳐 주세요.",
+        "format": state.get("format", "reel_footage"),
+        "message": ("후킹 문구를 고르고, 고칠 자막이 있으면 고쳐 주세요." if reel
+                    else "표지 문구를 고르고, 고칠 슬라이드 본문이 있으면 고쳐 주세요."),
         "hook_candidates": plan.get("hook_candidates", []),
-        "clips": plan.get("clips", []),
+        items_key: plan.get(items_key, []),
         "review": state.get("review"),
     })
 
@@ -33,18 +38,18 @@ def human_pick(state: ReelState) -> dict:
         new_plan["hook"] = {**plan.get("hook", {}), **cands[idx]}
     if decision.get("hook_text"):
         new_plan["hook"] = {**new_plan.get("hook", {}), "text": decision["hook_text"]}
-    clips = [dict(c) for c in plan.get("clips", [])]
-    for k, text in (decision.get("caption_edits") or {}).items():
+    items = [dict(c) for c in plan.get(items_key, [])]
+    for k, text in (decision.get("caption_edits") or {}).items():  # 릴스: 컷 자막, 캐러셀: 슬라이드 본문
         i = int(k)
-        if 0 <= i < len(clips):
-            clips[i]["caption"] = text
-    new_plan["clips"] = clips
+        if 0 <= i < len(items):
+            items[i][text_key] = text
+    new_plan[items_key] = items
 
     edited = bool(decision.get("hook_text") or decision.get("caption_edits"))
     recheck: list[str] = []
     if edited:
         new_plan["revision"] = plan.get("revision", 0) + 1
-        recheck = check_plan(new_plan)
+        recheck = check_for(state, new_plan)
     approval = {"revision": new_plan.get("revision"), "edited": edited,
                 "approved_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
 
@@ -56,7 +61,8 @@ def human_pick(state: ReelState) -> dict:
         record_event(uid, "caption_edited", str(k), {"text": text, "job": state.get("job_id")})
     promoted = promote_rules(uid)
 
-    msg = f"사람이 후킹 {idx + 1}번 선택, 자막 {len(decision.get('caption_edits') or {})}개 수정"
+    msg = (f"사람이 {'후킹' if reel else '표지'} {idx + 1}번 선택, "
+           f"{'자막' if reel else '슬라이드'} {len(decision.get('caption_edits') or {})}개 수정")
     if promoted:
         msg += f" · 학습 기록에 규칙 {len(promoted)}개 추가"
     if recheck:

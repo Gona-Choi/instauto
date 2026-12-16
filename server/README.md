@@ -1,4 +1,4 @@
-# 릴스 에이전트 서버
+# 인스타 콘텐츠 에이전트 서버
 
 FastAPI + LangGraph 서버 뼈대예요. **지금은 가짜 데이터(MOCK_MODE)로 처음부터 끝까지 돌아가요.**
 팀원은 자기 담당 노드의 가짜 부분을 진짜로 바꾸기만 하면 돼요.
@@ -17,6 +17,18 @@ cp .env.example .env
 ```bash
 .venv/bin/python -m pytest -q   # 전체 테스트
 ```
+
+## 형식
+
+`POST /jobs`의 `format`으로 골라요 (`GET /formats`). 앞뒤는 공통이고 만드는 단계만 달라요.
+
+| format | 만드는 단계 | 출력 | 필요한 입력 |
+|---|---|---|---|
+| `reel_footage` (기본) | 소재 분석 → 릴스 편집 | mp4 | `upload_id` |
+| `reel_ai` | AI 장면 기획(`skills/plan-ai-reel`) → AI 생성(`app/tools/generate.py`) → 릴스 편집 | mp4 | `topic` 또는 `description` |
+| `carousel` | 캐러셀 글쓰기(`skills/write-carousel`) | 1080x1350 PNG + 본문·해시태그 | `topic` |
+
+아래 흐름은 `reel_footage` 기준이에요. 다른 형식도 규칙 검사부터는 같아요 (`app/graph/build.py` 참고).
 
 ## 흐름 (하이브리드)
 
@@ -41,14 +53,16 @@ POST /jobs
 |---|---|
 | `POST /profile` | 온보딩 결과 style_profile.md 저장 |
 | `GET /profile/{user_id}` | 프로필 보기 (학습 기록 포함) |
-| `GET /topics?category=카페·맛집` | 오늘의 주제 3개 |
+| `GET /formats` | 만들 수 있는 형식 목록 |
+| `GET /topics?category=카페·맛집&k=5` | 오늘의 주제 k개 (기본 3, 최대 5) |
 | `POST /topics/feedback` | 주제 거절 기록 (피드백 루프) |
 | `POST /uploads` | 사진·영상 올리기 (최대 20개, 개당 100MB) |
-| `POST /jobs` | 릴스 만들기 시작 → `job_id` |
+| `POST /jobs` | 만들기 시작 `{"format", "upload_id", "topic", "description"}` → `job_id` |
 | `GET /jobs/{id}` | 진행 상태, 단계별 기록(`log`), 검토 점수(`reviews`), 계획서 |
 | `POST /jobs/{id}/decision` | 사람 확인: `{"hook_index": 1, "caption_edits": {"0": "고친 자막"}}` |
 | `GET /jobs/{id}/result` | 완성 결과 (`result.video_path`, `result.caption_warnings`) |
-| `GET /jobs/{id}/video` | 완성 mp4 내려받기·재생 |
+| `GET /jobs/{id}/video` | 완성 mp4 내려받기·재생 (릴스) |
+| `GET /jobs/{id}/images/{n}` | 슬라이드 이미지 (캐러셀, 0번이 표지) |
 | `POST /performance/reels` | 게시한 릴스 등록 (`job_id`를 주면 후킹 구조·프리셋 자동) |
 | `POST /performance/reels/{id}/metrics` | 24h·72h·7d 인사이트 숫자 입력 (한 번 적으면 덮어쓰지 않음) |
 | `POST /performance/reels/{id}/notes` | 잘못 적은 값 등 메모 |

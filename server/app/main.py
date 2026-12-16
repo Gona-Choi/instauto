@@ -8,13 +8,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from . import jobs, performance
+from . import formats, jobs, performance
 from .config import MOCK_MODE, STORAGE_DIR
 from .profile import load_profile, record_event, save_profile
 from .tools import hooks
 from .topics import suggest_topics
 
-app = FastAPI(title="릴스 에이전트 서버", version="0.1.0")
+app = FastAPI(title="인스타 콘텐츠 에이전트 서버", version="0.2.0")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"], allow_methods=["*"], allow_headers=["*"])
 
 MAX_FILES = 20
@@ -30,14 +30,16 @@ class ProfileIn(BaseModel):
 
 class JobIn(BaseModel):
     user_id: str = "demo"
-    upload_id: str
-    description: str = ""
+    format: str = Field(formats.DEFAULT_FORMAT, description="reel_footage(내 사진·영상 릴스) | reel_ai(AI 생성 릴스) | carousel(캐러셀)")
+    upload_id: str | None = Field(None, description="reel_footage는 꼭 필요해요")
+    topic: str = Field("", description="주제. carousel, reel_ai의 출발점 (GET /topics에서 고른 것 등)")
+    description: str = Field("", description="상황 설명. reel_ai는 옷·브랜드 등 사실 정보도 여기에 (없는 건 지어내지 않아요)")
 
 
 class DecisionIn(BaseModel):
     hook_index: int = 0
     hook_text: str | None = None                      # 후킹을 직접 고쳤으면
-    caption_edits: dict[str, str] = Field(default_factory=dict)  # {"컷 번호(0부터)": "고친 자막"}
+    caption_edits: dict[str, str] = Field(default_factory=dict)  # {"번호(0부터)": "고친 글"} 릴스: 컷 자막, 캐러셀: 슬라이드 본문
 
 
 class ReelIn(BaseModel):
@@ -92,8 +94,9 @@ def get_profile(user_id: str):
 
 
 @app.get("/topics")
-def topics(category: str = "일상 브이로그"):
-    return suggest_topics(category)
+def topics(category: str = "일상 브이로그", k: int = 3):
+    """주제 후보 k개 (1~5). 팀원마다 쓰는 개수가 달라요: members/*.md 참고"""
+    return suggest_topics(category, k=max(1, min(k, 5)))
 
 
 @app.post("/topics/feedback")
@@ -136,12 +139,24 @@ def _files_of(upload_id: str) -> list[dict]:
     return out
 
 
+@app.get("/formats")
+def list_formats():
+    return {"default": formats.DEFAULT_FORMAT,
+            "formats": [{"id": k, "label": v["label"], "needs_upload": v["needs_upload"], "output": v["output"]}
+                        for k, v in formats.FORMATS.items()]}
+
+
 @app.post("/jobs")
 def create_job(body: JobIn):
-    files = _files_of(body.upload_id)
-    if not files:
-        raise HTTPException(400, "올린 파일이 없어요")
-    job_id = jobs.start_job(body.user_id, files, body.description, load_profile(body.user_id))
+    if body.format not in formats.FORMATS:
+        raise HTTPException(400, f"형식은 {', '.join(formats.FORMATS)} 중 하나예요")
+    files: list[dict] = []
+    if body.upload_id:
+        files = _files_of(body.upload_id)
+    if formats.FORMATS[body.format]["needs_upload"] and not files:
+        raise HTTPException(400, "사진·영상을 먼저 올려 주세요 (POST /uploads → upload_id)")
+    job_id = jobs.start_job(body.user_id, files, body.description, load_profile(body.user_id),
+                            fmt=body.format, topic=body.topic)
     return {"job_id": job_id}
 
 
@@ -185,6 +200,18 @@ def job_video(job_id: str):
     return FileResponse(path, media_type="video/mp4", filename=f"reel_{job_id}.mp4")
 
 
+@app.get("/jobs/{job_id}/images/{index}")
+def job_image(job_id: str, index: int):
+    """캐러셀 슬라이드 이미지 (0부터, 0번이 표지)."""
+    job = jobs.get_job(job_id)
+    if not job:
+        raise HTTPException(404, "작업을 찾을 수 없어요")
+    images = (job.get("result") or {}).get("images") or []
+    if not 0 <= index < len(images) or not Path(images[index]).exists():
+        raise HTTPException(404, "그 번호의 슬라이드가 없어요")
+    return FileResponse(images[index], media_type="image/png", filename=f"{job_id}_{index + 1:02d}.png")
+
+
 # ---------------- 성과 측정 (게시 후 24시간·72시간·7일, 손으로 입력) ----------------
 
 def _perf(fn, *a, **kw):
@@ -204,6 +231,8 @@ def register_reel(body: ReelIn):
         plan = job.get("plan") or {}
         hook_type = hook_type or (plan.get("hook") or {}).get("type")
         preset = preset or plan.get("style_preset")
+        if "format" not in body.model_fields_set:   # 형식을 안 적었으면 작업의 형식으로 (릴스 / 캐러셀)
+            body.format = formats.get(job.get("format"))["perf_format"]
     hook_type = hooks.normalize(hook_type) if hook_type else None
     return _perf(performance.register_reel, body.user_id, body.posted_at, link=body.link, fmt=body.format,
                  hook_type=hook_type, style_preset=preset, job_id=body.job_id, title=body.title)

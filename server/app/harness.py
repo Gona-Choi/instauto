@@ -39,3 +39,11 @@ def _run_real(skill_md: Path, payload: dict) -> Any:
         "server/.env 에서 MOCK_MODE=true 로 두거나 app/harness.py 의 _run_real 을 채우세요.\n"
         f"payload 예시: {json.dumps(payload, ensure_ascii=False)[:300]}"
     )
+
+
+def needs_input_of(result: Any) -> dict | None:
+    """스킬이 정보가 부족해서 질문을 돌려줬는지. 스킬 공통 약속: {"status": "needs_input", "questions": [...]}"""
+    if isinstance(result, dict) and result.get("status") == "needs_input":
+        qs = [q for q in result.get("questions") or [] if q]
+        return {"questions": qs or ["무엇을 만들지 조금 더 알려 주세요."]}
+    return None
