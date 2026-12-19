@@ -7,10 +7,42 @@
 
 ## 브랜치와 커밋
 
-- `main`에 바로 올리지 않아요. `feat/담당-내용`, `fix/내용` 브랜치를 만들고 PR로 합쳐요.
-  예: `feat/review-real-judge`, `fix/caption-overflow`
+- 레포는 [Gona-Choi/instauto](https://github.com/Gona-Choi/instauto) 하나를 팀이 같이 써요. 리드는 고나예요.
+- `main`에는 바로 올릴 수 없어요(보호 규칙). **각자 자기 브랜치**에서 작업해요.
+
+  | 팀원 | 브랜치 |
+  |---|---|
+  | 고나 | `gona` |
+  | 정은 | `jeongeun` |
+  | 정호 | `jeongho` |
+  | 지영 | `jiyoung` |
+
 - 커밋 메시지는 무엇을 왜 바꿨는지 한 줄로. 예: `검토: 실제 모델 채점 연결 (루브릭 4항목)`
-- PR 하나에는 한 가지 일만 담아요.
+- PR 하나에는 한 가지 일만 담아요. 일이 여러 개면 PR을 나눠요.
+- 익숙해지면 기능마다 브랜치를 새로 만들어도 돼요. 예: `jiyoung/news-top5`
+
+### 처음 한 번
+
+```bash
+git clone https://github.com/Gona-Choi/instauto.git
+cd instauto
+git switch jiyoung          # 자기 브랜치 이름으로
+```
+
+### 매번 작업할 때
+
+```bash
+git switch jiyoung
+git pull origin main        # 시작 전에 main 최신 내용 받아 오기 (충돌 줄이기)
+# ... 작업 ...
+cd server && .venv/bin/python -m pytest -q && cd ..   # 테스트 통과 확인
+git add 바꾼파일들
+git commit -m "무엇을 왜 바꿨는지"
+git push origin jiyoung
+```
+
+푸시한 뒤 GitHub에서 **`jiyoung` → `main` PR**을 열어요. 고나가 보고 승인하면 합쳐져요.
+Claude Code나 Codex에게 "내 브랜치에 커밋하고 main으로 PR 열어줘"라고 해도 돼요.
 
 ## 바꾸는 순서
 
@@ -22,13 +54,15 @@
 
 ## 리뷰
 
-PR은 만든 사람이 아닌 팀원 한 명 이상이 보고 합쳐요. 볼 것:
-
-- 지어낸 사실이 들어갈 틈이 없는지
-- 스타일 프로필(`style_profile.md`)을 따르는지
-- 정보가 부족할 때 멈추고 질문하는지
-- 버전·승인 규칙을 지키는지
-- 테스트가 있는지
+- `main`에 합치려면 **승인 1개**와 **테스트(CI) 통과**가 필요해요. 승인은 리드(고나)가 해요.
+- 고나의 PR은 다른 팀원 한 명이 봐 주면 좋아요. 급할 때는 관리자 권한으로 합칠 수 있어요.
+- 볼 것:
+  - 지어낸 사실이 들어갈 틈이 없는지
+  - 스타일 프로필(`style_profile.md`)을 따르는지
+  - 정보가 부족할 때 멈추고 질문하는지
+  - 버전·승인 규칙을 지키는지
+  - 테스트가 있는지
+  - 다른 사람 형식의 파일을 건드리지 않았는지 (공통 파일을 바꿨다면 PR에 적기)
 
 ## 이름
 
