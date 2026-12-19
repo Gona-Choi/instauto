@@ -12,6 +12,7 @@
 
 결과물은 사람이 확인하고 인스타그램에 직접 올려요. 올린 뒤 조회수를 기록하면, 다음에 나한테 잘 먹히는 스타일을 먼저 추천해요.
 팀원마다 목표와 워크플로우가 달라서 [members/](members/)에 각자 정리해 뒀어요.
+전체 설계와 앞으로 만들 흐름은 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)에 있어요.
 
 [![CI](https://github.com/Gona-Choi/instauto/actions/workflows/ci.yml/badge.svg)](https://github.com/Gona-Choi/instauto/actions/workflows/ci.yml)
 
@@ -69,6 +70,8 @@
 ## 빠르게 실행해 보기
 
 Python 3.12와 ffmpeg가 필요해요. 처음에는 **LLM 키 없이 가짜 데이터(MOCK_MODE)로** 전체 흐름이 돌아가요.
+
+결과물을 CapCut에서 마무리 편집하려면 **CapCut 데스크톱 앱**(https://www.capcut.com)을 설치하세요. 에이전트가 CapCut 프로젝트를 만들어 주는 기능(만드는 중)은 CapCut이 설치된 그 컴퓨터에서만 돼요. CapCut이 없어도 mp4는 서버에서 바로 만들 수 있어요.
 
 ```bash
 git clone https://github.com/Gona-Choi/instauto.git

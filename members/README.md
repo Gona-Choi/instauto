@@ -5,14 +5,18 @@
 
 | 팀원 | 파일 | 만드는 것 | 형식 | 목표 |
 |---|---|---|---|---|
-| 고나 | [gona.md](gona.md) | 내가 찍은 사진·영상 릴스 | `reel_footage` | (본인이 채우기) |
+| 고나 | [gona.md](gona.md) | 내가 찍은 사진·영상 릴스 | `reel_footage` | 팔로워 늘리기, 호주 사는 한국인과 소통, 나중에 협찬 |
 | 정은 | [jeongeun.md](jeongeun.md) | 주제별 패션 AI 릴스 | `reel_ai` | 수익화, 팔로워 늘리기 |
 | 지영 | [jiyoung.md](jiyoung.md) | AI 소식 카드뉴스 | `carousel` | 수익화 |
-| 정호 | [jeongho.md](jeongho.md) | (정하는 중) | (정하는 중) | (정하는 중) |
+| 정호 | [jeongho.md](jeongho.md) | 주제별 패션 AI 릴스 (정은과 같은 흐름) | `reel_ai` | 수익화, 팔로워 늘리기 |
 
 ## 파일 쓰는 법
 
-[_template.md](_template.md)를 복사해서 `이름.md`로 만들고 채우세요.
+1. [_template.md](_template.md)의 칸을 보고 자기 파일(`이름.md`)을 채우세요. 이미 파일이 있으면 빈 칸만 채우면 돼요.
+2. 혼자 채우기 어려우면 Claude Code나 Codex에게 "members/_template.md 보고 내 파일 채우는 거 도와줘"라고 하세요. 질문하면서 같이 채워 줘요.
+3. 다 채우면 PR로 올려요. 팀 공통으로 필요한 기능이 보이면 [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md)에 반영해요.
+
+[gona.md](gona.md)가 다 채운 예시예요. 공개 레포라서 실명(성), 연락처, 주소는 적지 마세요.
 여기 적은 내용은 기획 메모예요. 서버가 실제로 읽는 건 각자의 `style_profile.md`(`POST /profile`)라서, 말투·후킹·자막 취향은 그쪽에 넣어요.
 
 ## 공통으로 쓰는 툴
