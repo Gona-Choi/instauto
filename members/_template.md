@@ -37,6 +37,16 @@
 평소 콘텐츠 하나를 만든다고 생각하고, 말하듯이 적어 보세요. 브리프 정리 기능을 만들 때 테스트 자료로 써요.
 - 예: "이번엔 겨울 아우터 3가지를 차분한 분위기로. 첫 장면은 거울 앞에서 돌아보는 장면, 자막은 '이번 겨울 이거 하나면 끝'…"
 
+## 레퍼런스 (따라 하고 싶은 게시물)
+내 계정 방향과 맞는 잘된 게시물 3개를 적어요. 나중에 모아서 떡상 게시물 DB(`data/viral_posts_db.xlsx`)로 옮겨요.
+에이전트는 인스타 링크를 열어 볼 수 없어서, **무엇이 좋은지 글로 적는 게 링크보다 중요해요.**
+1. 링크: https://www.instagram.com/reel/DfyJsR6qeT3/?bqrl=ODFzcGI5dWc0OGFy
+   - 좋은 점: (동영상이 자연스러운 연결, 저장하고 싶게 정보가 정리됨)
+2. 링크: https://www.instagram.com/reel/DghRKmLBZ84/?evlk=MXR2ZDZhM2dwbWZqZQ==
+   - 좋은 점:
+3. 링크:https://www.instagram.com/reel/DdVQGacCEbK/?bqrl=Yzk3MGpwdzlkanph
+   - 좋은 점:
+
 ## 쓰는 툴 · 구독 · API 키
 - 구독: (예: Claude.ai, ChatGPT Plus, 힉스필드)
 - API 키: (Anthropic, Gemini, OpenAI, 힉스필드 중 무엇)
