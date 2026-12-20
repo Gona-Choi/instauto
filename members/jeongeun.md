@@ -42,6 +42,14 @@
 - "이번엔 코트 패션 릴스. 처음 2초에 전환하고, 걸어가며 옷이 바뀌는 구성으로 만들어 줘."
 - "겨울 코트 3가지 코디를 차분한 분위기로. 첫 장면은 거울 앞에서 돌아보는 장면으로 하고, 자막은 '이번 겨울 이거 하나면 끝'처럼."
 
+## 레퍼런스 (따라 하고 싶은 게시물)
+1. 링크: https://www.instagram.com/reel/DfyJsR6qeT3/
+   - 좋은 점: 동영상이 자연스럽게 연결됨, 저장하고 싶게 정보가 정리됨
+2. 링크: https://www.instagram.com/reel/DghRKmLBZ84/
+   - 좋은 점:
+3. 링크: https://www.instagram.com/reel/DdVQGacCEbK/
+   - 좋은 점:
+
 ## 쓰는 툴 · API
 - 장면 기획: Claude API
 - 기획 검토: Gemini API
