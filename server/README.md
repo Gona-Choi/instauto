@@ -41,7 +41,8 @@ cp .env.example .env
 ## 흐름 (하이브리드)
 
 ```
-POST /jobs
+(선택) POST /briefs → 말로 한 설명 → 받아쓰기 → 브리프 정리 [스킬] skills/organize-brief → 사람 확인 /confirm
+POST /jobs (brief_id)          확인한 브리프는 state["brief"]로 끝까지 따라가요 (만드는 스킬·검토가 참고)
   └ ② 소재 분석   [하네스+스킬]  skills/analyze-material
   └ ③ 편집        [하네스+스킬]  skills/edit-reel   ← RAG: 비슷한 떡상 게시물 5개
   └ 규칙 검사     [코드]          글자 수·줄 수·포인트 자막 3번·프리셋·후킹 구조
@@ -53,7 +54,23 @@ POST /jobs
 뼈대(순서, 검토 횟수, 사람 확인, 렌더링)는 `app/graph/build.py`에 코드로 고정돼 있고,
 판단이 많은 ②③만 `app/harness.py`의 `run_skill()`로 하네스와 스킬에 맡겨요.
 
-① 주제 선정은 업로드 전에 쓰는 기능이라 그래프 밖 `GET /topics`예요.
+① 주제 선정은 업로드 전에 쓰는 기능이라 그래프 밖 `GET /topics`예요. 브리프도 만들기 전이라 그래프 밖 `POST /briefs`예요.
+
+### 에이전트별 모델 (`app/models.py`)
+
+어떤 일을 어느 회사 모델이 맡을지 `.env`의 `MODEL_역할=회사:모델`로 정해요. 지금 설정은 `GET /models`로 볼 수 있어요 (키 값은 안 보여요).
+
+| 역할 | 기본 | 하는 일 |
+|---|---|---|
+| writer | `anthropic:claude-sonnet-5-5` | 브리프 정리, 소재 분석, 편집, 장면 기획, 캐러셀 글쓰기 (`run_skill`의 기본) |
+| reviewer | `gemini` | 검토. **writer와 다른 회사여야 해요** (같으면 `/health`에 경고, 실제 검토는 멈춤) |
+| research | `gemini` | 주제 TOP5, 최신·사실 확인 (조회수·검색량은 YouTube·네이버 API) |
+| transcribe | `gemini` | 말로 한 브리프 받아쓰기 |
+| image | `openai` | 카드뉴스 배경, 장면 기준 이미지 |
+| video | `higgsfield` | AI 장면 생성 |
+| voice | `elevenlabs` | 내레이션, 배경음악 |
+
+스킬을 다른 역할로 돌리려면 `run_skill(name, payload, mock, role="research")`처럼 넘겨요.
 
 ## 매일 아침 AI 소식
 
@@ -65,6 +82,10 @@ POST /jobs
 
 | 주소 | 하는 일 |
 |---|---|
+| `GET /models` | 에이전트별 모델과 키가 있는지 (키 값은 안 보여요), 설정 문제 |
+| `POST /briefs` | 말로 하는 브리프: form `audio`(녹음) 또는 `text`(받아 적은 글), `format` → 초안 또는 질문(`needs_input`) |
+| `GET /briefs/{id}` | 브리프 보기 |
+| `POST /briefs/{id}/confirm` | 사람 확인 `{"edits": {"mood": "밝게"}}` (고친 칸만, 안 고쳤으면 `{}`) |
 | `POST /profile` | 온보딩 결과 style_profile.md 저장 |
 | `GET /profile/{user_id}` | 프로필 보기 (학습 기록 포함) |
 | `GET /formats` | 만들 수 있는 형식 목록 |
@@ -74,7 +95,7 @@ POST /jobs
 | `GET /character/{user_id}` | 내 캐릭터 보기 |
 | `POST /topics/feedback` | 주제 거절 기록 (피드백 루프) |
 | `POST /uploads` | 사진·영상 올리기 (최대 20개, 개당 100MB) |
-| `POST /jobs` | 만들기 시작 `{"format", "upload_id", "topic", "description", "sources", "ai_images"}` → `job_id` |
+| `POST /jobs` | 만들기 시작 `{"format", "upload_id", "topic", "description", "sources", "ai_images", "brief_id"}` → `job_id`. `topic`이 비면 브리프 주제 |
 | `GET /jobs/{id}` | 진행 상태, 단계별 기록(`log`), 검토 점수(`reviews`), 계획서 |
 | `POST /jobs/{id}/decision` | 사람 확인: `{"hook_index": 1, "caption_edits": {"0": "고친 자막"}}` |
 | `GET /jobs/{id}/result` | 완성 결과 (`result.video_path`, `result.caption_warnings`) |
@@ -129,7 +150,8 @@ tests/test_flow.py
 | 담당 | 파일 | 할 일 |
 |---|---|---|
 | 데이터·RAG | `tools/rag.py`, `tools/trends.py`, `topics.py` | 떡상 DB 엑셀의 '게시물' 시트를 `data/viral_posts.csv`로 내보내면 지금 코드로 바로 검색돼요. 이후 임베딩 검색, YouTube·네이버 연결 |
-| 에이전트 | `harness.py`, `skills/*/SKILL.md` | `_run_real` 채우기, 스킬 지침 다듬기 |
+| 에이전트 | `harness.py`, `models.py`, `skills/*/SKILL.md` | `_run_real` 채우기 (`spec.provider`로 회사 고르기), 스킬 지침 다듬기 |
+| 브리프 | `brief.py`, `skills/organize-brief` | `transcribe` 받아쓰기 연결 (Gemini), 웹 화면에서 녹음 → 확인 카드 |
 | 평가 | `graph/nodes/review.py`, `skills/review-rubric.md` | `_real_judge` 채우기 (편집과 다른 회사 모델), 루브릭 예시 추가, LangSmith |
 | 렌더러 | `tools/render.py`, `tools/caption_layout.py` | 완성: 컷 자르기(세로는 꽉 채워 자르기, 가로·가로 사진은 흐린 배경), 자막 PNG overlay(여러 줄 같은 크기, 박스 하나, 넘치면 같은 비율 축소), 후킹은 처음 2초(그동안 컷 자막 숨김), point 자막은 서서히 사라짐. 캡컷 글자 크기 계수 `CAPCUT_SIZE_TO_PX=6.3`은 캡컷 렌더 화면으로 실측. 남은 일: BGM, point grow 효과, 배경 박스 여백 실측 |
 | 프론트 | 이 README의 API 표 | 업로드 → 진행 화면 → 후킹 고르기 → 결과 |

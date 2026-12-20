@@ -6,6 +6,7 @@ description: 사용자가 올린 사진·영상을 보고 장면마다 설명, �
 # 소재 분석
 
 ## 입력 (payload)
+- `brief`: 사람이 확인한 브리프 (skills/organize-brief 출력). 있으면 장면 순서, `must_include`, `must_avoid`를 지켜요. 없으면 `null`
 - `files`: `[{"name", "path", "kind": "image"|"video"}]`
 - `description`: 사용자가 쓴 한 줄 상황 설명 (없을 수도 있음)
 - `profile_md`: style_profile.md. 1번(계정 정체성), 2번(타겟) 섹션만 참고

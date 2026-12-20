@@ -34,5 +34,5 @@ VIRAL_CSV_PATH = Path(os.getenv("VIRAL_CSV_PATH", ROOT_DIR / "data" / "viral_pos
 SKILLS_DIR = SERVER_DIR / "skills"
 STORAGE_DIR = Path(os.getenv("STORAGE_DIR", SERVER_DIR / "storage"))  # 나중에 Supabase Storage로 교체
 
-for sub in ("uploads", "profiles", "feedback", "results", "performance", "daily"):
+for sub in ("uploads", "profiles", "feedback", "results", "performance", "daily", "briefs"):
     (STORAGE_DIR / sub).mkdir(parents=True, exist_ok=True)

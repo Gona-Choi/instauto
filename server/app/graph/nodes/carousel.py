@@ -48,6 +48,7 @@ def write_carousel(state: ReelState) -> dict:
                                 category=field(md, "카테고리").split(",")[0].strip() or None,
                                 prefer_hooks=hook_types_from_profile(md)) if topic else []
     payload = {
+        "brief": state.get("brief"),
         "topic": topic, "description": state.get("description", ""), "profile_md": md,
         "sources": state.get("sources", []),   # 근거 자료 (AI 소식 TOP5 등). 사실은 여기 있는 것만
         "hook_types": hook_types_from_profile(md), "hook_structures": hooks.load()["structures"],

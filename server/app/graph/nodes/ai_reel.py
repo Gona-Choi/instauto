@@ -31,7 +31,7 @@ def _mock(payload: dict) -> dict:
 
 
 def ai_plan(state: ReelState) -> dict:
-    payload = {"topic": state.get("topic", ""), "description": state.get("description", ""),
+    payload = {"brief": state.get("brief"), "topic": state.get("topic", ""), "description": state.get("description", ""),
                "profile_md": state.get("profile_md", ""), "character_md": state.get("character_md", ""),
                "reference": state.get("reference"),
                "feedback": (state.get("review") or {}).get("feedback")}

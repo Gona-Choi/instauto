@@ -6,6 +6,7 @@ description: 소재 분석 결과로 릴스 편집 계획서(JSON)를 만든다.
 # 릴스 편집
 
 ## 입력 (payload)
+- `brief`: 사람이 확인한 브리프 (skills/organize-brief 출력). 있으면 장면 순서, `must_include`, `must_avoid`를 지켜요. 없으면 `null`
 - `scenes`: 소재 분석 결과
 - `description`: 상황 설명
 - `profile_md`: style_profile.md. 3번(말투), 4번(후킹), 5번(자막), 6번(구성·편집), 7번(학습 기록)을 따른다
