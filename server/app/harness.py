@@ -2,14 +2,17 @@
 
 판단이 많은 단계(소재 분석, 편집)는 LangGraph 노드 안에서 이 함수를 불러요.
 - MOCK_MODE: 스킬 파일이 있는지만 확인하고, 노드가 넘겨준 가짜 결과 함수를 실행해요.
-- 실제 모드: skills/<name>/SKILL.md 를 지침으로 에이전트 하네스(Claude Agent SDK 등)를 돌려
-  SKILL.md 의 '출력 형식' JSON을 받아오면 돼요. 팀이 고를 하네스에 맞춰 _run_real 을 채우세요.
+- 실제 모드: skills/<name>/SKILL.md 를 지침으로 구독 CLI(claude -p / codex exec, app/cli_agents.py)를 돌려
+  SKILL.md 의 '출력 형식' JSON을 받아와요. 어느 CLI를 쓸지는 .env 의 MODEL_역할 로 정해요.
 """
 import json
+import shutil
+import subprocess
+import uuid
 from pathlib import Path
 from typing import Any, Callable
 
-from .config import MOCK_MODE, SKILLS_DIR
+from .config import MOCK_MODE, SKILLS_DIR, STORAGE_DIR
 from .models import ModelSpec, model_for
 
 
@@ -29,19 +32,79 @@ def run_skill(name: str, payload: dict, mock: Callable[[dict], Any], role: str =
 
 
 def _run_real(skill_md: Path, payload: dict, spec: ModelSpec) -> Any:
-    """TODO(편집 담당): 하네스 연결.
+    """구독 CLI로 스킬을 돌려요 (app/cli_agents.py). 사진·영상이 있으면 미리보기 이미지를 만들어 직접 보게 해요."""
+    from .cli_agents import AgentError, ask_json
 
-    해야 할 일
-    0. spec.provider / spec.model 로 어느 회사·모델을 부를지 정하기 (키: os.environ[spec.key_env])
-    1. skill_md 내용과 payload(JSON)를 하네스에 넘기기. 파일 경로(payload['files'])를 열 수 있게 작업 폴더 지정
-    2. 하네스가 쓸 툴: 프레임 추출(ffmpeg), 떡상 게시물 검색(app.tools.rag), 자막 규칙 검사(app.tools.caption_rules)
-    3. 마지막 응답에서 JSON만 꺼내 json.loads 로 돌려주기. 형식이 틀리면 한 번 다시 요청
-    """
-    raise NotImplementedError(
-        f"실제 하네스가 아직 연결되지 않았어요: {skill_md.parent.name} ({spec.role} = {spec.label}). "
-        "server/.env 에서 MOCK_MODE=true 로 두거나 app/harness.py 의 _run_real 을 채우세요.\n"
-        f"payload 예시: {json.dumps(payload, ensure_ascii=False)[:300]}"
-    )
+    if spec.provider not in ("claude-code", "codex"):
+        raise AgentError(f"{spec.role} = {spec.label} 는 아직 연결되지 않았어요. server/.env 에서 "
+                         f"MODEL_{spec.role.upper()}=claude-code (또는 codex) 로 정해 주세요")
+    media_dir, media_text = None, ""
+    if payload.get("files"):
+        media_dir = STORAGE_DIR / "previews" / uuid.uuid4().hex[:12]
+        media_text = _prepare_media(payload["files"], media_dir)
+    prompt = "\n\n".join(filter(None, [
+        "너는 인스타그램 릴스 제작 팀의 에이전트야. 아래 스킬 지침을 그대로 따라.",
+        "# 스킬 지침\n" + skill_md.read_text(encoding="utf-8"),
+        "# 입력 payload (JSON)\n" + json.dumps(payload, ensure_ascii=False, indent=1, default=str),
+        media_text,
+        "# 답하는 법\n- 지침의 '출력 형식' JSON 하나만 출력해. 설명, 인사, 코드블록 없이.\n"
+        "- 정보가 부족하면 지어내지 말고 {\"status\": \"needs_input\", \"questions\": [...]} 를 출력해.",
+    ]))
+    images = sorted(media_dir.glob("*.jpg")) if media_dir else []
+    try:
+        return ask_json(spec.provider, prompt, spec.model,
+                        read_dirs=[media_dir] if media_dir else None, images=images[:20])
+    finally:
+        if media_dir:
+            shutil.rmtree(media_dir, ignore_errors=True)
+
+
+MAX_FRAMES = 10
+
+
+def _prepare_media(files: list[dict], out: Path) -> str:
+    """에이전트가 볼 수 있게: 사진은 바르게 돌린 JPEG, 영상은 일정 간격 프레임. 프롬프트에 넣을 목록을 돌려줘요."""
+    from PIL import Image, ImageOps
+
+    from .tools.render import RenderError, probe
+
+    out.mkdir(parents=True, exist_ok=True)
+    lines = ["# 소재 미리보기",
+             "Read 도구로 아래 이미지를 직접 열어 보고 판단해. 영상은 일정 간격으로 뽑은 프레임이고, 괄호 안은 그 프레임의 시각(초)이야.",
+             "소리는 들을 수 없어. 말 내용은 추측하지 마."]
+    for i, f in enumerate(files):
+        src, name = Path(f.get("path") or ""), f.get("name")
+        stem = f"{i:02d}"
+        try:
+            if f.get("kind") == "video":
+                info = probe(src)
+                dur = info["duration"] or 1.0
+                n = max(1, min(MAX_FRAMES, int(dur)))
+                times = [round(dur * (k + 0.5) / n, 2) for k in range(n)]
+                shots = []
+                for k, t in enumerate(times):
+                    dst = out / f"{stem}_{k:02d}.jpg"
+                    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(t), "-i", str(src), "-frames:v", "1",
+                                    "-vf", "scale=720:-2", "-q:v", "4", str(dst)], timeout=120, check=True)
+                    shots.append(f"{dst} ({t}s)")
+                hdr = " · HDR" if info.get("hdr") else ""
+                lines.append(f"- {name} (영상, {dur:.1f}초, {info['width']}x{info['height']}{hdr}): " + ", ".join(shots))
+            else:
+                dst = out / f"{stem}.jpg"
+                tmp = src
+                if src.suffix.lower() in (".heic", ".heif"):
+                    tmp = out / f"{stem}_raw.jpg"
+                    subprocess.run(["sips", "-s", "format", "jpeg", str(src), "--out", str(tmp)],
+                                   capture_output=True, timeout=120, check=True)
+                with Image.open(tmp) as im:
+                    im = ImageOps.exif_transpose(im).convert("RGB")
+                    w, h = im.size
+                    im.thumbnail((1280, 1280))
+                    im.save(dst, "JPEG", quality=85)
+                lines.append(f"- {name} (사진, {w}x{h}): {dst}")
+        except (RenderError, OSError, subprocess.SubprocessError, ValueError) as e:
+            lines.append(f"- {name}: 미리보기를 만들지 못했어요 ({type(e).__name__}). usable: false 로 두고 이유를 써.")
+    return "\n".join(lines)
 
 
 def needs_input_of(result: Any) -> dict | None:
