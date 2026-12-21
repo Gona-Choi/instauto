@@ -86,7 +86,8 @@ POST /jobs (brief_id)          확인한 브리프는 state["brief"]로 끝까�
 | `POST /briefs` | 말로 하는 브리프: form `audio`(녹음) 또는 `text`(받아 적은 글), `format` → 초안 또는 질문(`needs_input`) |
 | `GET /briefs/{id}` | 브리프 보기 |
 | `POST /briefs/{id}/confirm` | 사람 확인 `{"edits": {"mood": "밝게"}}` (고친 칸만, 안 고쳤으면 `{}`) |
-| `POST /profile` | 온보딩 결과 style_profile.md 저장. 온보딩 웹은 서버를 켜고 http://localhost:8000/web/onboarding/ 에서 열어요 |
+| `POST /profile` | 온보딩 결과 style_profile.md 저장. `series`를 주면 시리즈별로 따로 저장 (`new: true`면 같은 이름 막기). 온보딩 웹: http://localhost:8000/web/onboarding/ |
+| `GET /profile/{user_id}/series` | 내 시리즈 목록 (이름, 카테고리, 프리셋, 후킹, 고친 날). 비슷한 릴스는 시리즈를 골라 만들어요 |
 | `GET /profile/{user_id}` | 프로필 보기 (학습 기록 포함) |
 | `GET /formats` | 만들 수 있는 형식 목록 |
 | `GET /topics?category=카페·맛집&k=5` | 오늘의 주제 k개 (기본 3, 최대 5) |
@@ -95,7 +96,7 @@ POST /jobs (brief_id)          확인한 브리프는 state["brief"]로 끝까�
 | `GET /character/{user_id}` | 내 캐릭터 보기 |
 | `POST /topics/feedback` | 주제 거절 기록 (피드백 루프) |
 | `POST /uploads` | 사진·영상 올리기 (최대 20개, 개당 100MB) |
-| `POST /jobs` | 만들기 시작 `{"format", "upload_id", "topic", "description", "sources", "ai_images", "brief_id"}` → `job_id`. `topic`이 비면 브리프 주제 |
+| `POST /jobs` | 만들기 시작 `{"format", "upload_id", "topic", "description", "sources", "ai_images", "brief_id", "series"}` → `job_id`. `topic`이 비면 브리프 주제. `series`를 주면 그 시리즈 프로필로 만들고 학습 기록도 거기에 쌓여요 |
 | `GET /jobs/{id}` | 진행 상태, 단계별 기록(`log`), 검토 점수(`reviews`), 계획서 |
 | `POST /jobs/{id}/decision` | 사람 확인: `{"hook_index": 1, "caption_edits": {"0": "고친 자막"}}` |
 | `GET /jobs/{id}/result` | 완성 결과 (`result.video_path`, `result.caption_warnings`) |

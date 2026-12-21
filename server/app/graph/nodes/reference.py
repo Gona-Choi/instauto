@@ -48,5 +48,5 @@ def pick_reference(state: ReelState) -> dict:
         msg = f"사람이 레퍼런스 {idx + 1}번 선택 ({ref.get('hook_structure') or '구조 없음'})"
     if ref:
         record_event(state.get("user_id", "demo"), "reference_picked", ref.get("hook_structure") or "직접 링크",
-                     {"job": state.get("job_id"), "id": ref.get("id"), "link": ref.get("link")})
+                     {"job": state.get("job_id"), "id": ref.get("id"), "link": ref.get("link")}, series=state.get("series"))
     return {"reference": ref, "log": log("레퍼런스 고르기", msg)}

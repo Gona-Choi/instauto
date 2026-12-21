@@ -26,10 +26,10 @@ def check_draft(state: ReelState) -> dict:
         "review": state.get("review"),
         "fields": {"approve": "true / false", "feedback": "다시 쓸 이유", "caption_edits": {"번호(0부터)": "고친 본문"}},
     })
-    uid = state.get("user_id", "demo")
+    uid, series = state.get("user_id", "demo"), state.get("series")
     if not decision.get("approve", True):
         fb = (decision.get("feedback") or "사람이 다시 쓰라고 했어요").strip()
-        record_event(uid, "draft_rejected", fb, {"job": state.get("job_id")})
+        record_event(uid, "draft_rejected", fb, {"job": state.get("job_id")}, series=series)
         # 사람이 되돌리면 검토 횟수는 새로 세요
         return {"review": {"score": 0, "feedback": f"사람 피드백: {fb}", "target": "edit", "by": "human"},
                 "review_round": 0, "draft_ok": False, "log": log("초안 확인", f"사람이 다시 쓰라고 함: {fb}")}
@@ -42,7 +42,7 @@ def check_draft(state: ReelState) -> dict:
             i = int(k)
             if 0 <= i < len(slides):
                 slides[i]["body"] = text
-                record_event(uid, "caption_edited", str(k), {"text": text, "job": state.get("job_id")})
+                record_event(uid, "caption_edited", str(k), {"text": text, "job": state.get("job_id")}, series=series)
         new_plan = {**plan, "slides": slides, "revision": plan.get("revision", 0) + 1}
         recheck = check_for(state, new_plan)
     msg = f"사람이 초안 승인 (슬라이드 {len(edits)}개 수정)"

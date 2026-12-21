@@ -55,12 +55,12 @@ def human_pick(state: ReelState) -> dict:
                 "approved_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
 
     # 피드백 루프: 고른 것, 버린 것, 고친 것을 기록 → 3번 반복되면 프로필 규칙으로
-    uid = state.get("user_id", "demo")
+    uid, series = state.get("user_id", "demo"), state.get("series")
     for i, c in enumerate(cands):
-        record_event(uid, "hook_type_picked" if i == idx else "hook_type_rejected", c.get("type", ""), {"job": state.get("job_id")})
+        record_event(uid, "hook_type_picked" if i == idx else "hook_type_rejected", c.get("type", ""), {"job": state.get("job_id")}, series=series)
     for k, text in (decision.get("caption_edits") or {}).items():
-        record_event(uid, "caption_edited", str(k), {"text": text, "job": state.get("job_id")})
-    promoted = promote_rules(uid)
+        record_event(uid, "caption_edited", str(k), {"text": text, "job": state.get("job_id")}, series=series)
+    promoted = promote_rules(uid, series)
 
     msg = (f"사람이 {'후킹' if reel else '표지'} {idx + 1}번 선택, "
            f"{'자막' if reel else '슬라이드'} {len(decision.get('caption_edits') or {})}개 수정")

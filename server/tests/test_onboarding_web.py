@@ -34,7 +34,7 @@ _v1 · 온보딩에서 생성_
 
 def test_page_and_fonts_are_served():
     r = client.get("/web/onboarding/")
-    assert r.status_code == 200 and "내 릴스 스타일 정하기" in r.text
+    assert r.status_code == 200 and "내 릴스 시리즈" in r.text
     assert client.get("/assets/fonts/Pretendard-Bold.woff2").status_code == 200
 
 

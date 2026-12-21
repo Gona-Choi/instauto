@@ -12,7 +12,8 @@ from pydantic import BaseModel, Field
 from . import brief as briefs
 from . import formats, jobs, models, performance
 from .config import MOCK_MODE, ROOT_DIR, STORAGE_DIR
-from .profile import load_character, load_profile, record_event, save_character, save_profile
+from .profile import (list_series, load_character, load_profile, profile_exists, record_event, save_character,
+                      save_profile, series_id)
 from .tools import hooks
 from .daily import get_daily, start_scheduler
 from .topics import suggest_topics
@@ -37,6 +38,8 @@ MAX_AUDIO_MB = 25
 class ProfileIn(BaseModel):
     user_id: str = "demo"
     markdown: str = Field(..., description="온보딩에서 만든 style_profile.md 내용")
+    series: str | None = Field(None, description="시리즈 이름 (예: 바이브코딩, 멜번 여행). 비면 기본 프로필")
+    new: bool = Field(False, description="새 시리즈 만들기면 true. 같은 이름이 이미 있으면 409로 막아요")
 
 
 class CharacterIn(BaseModel):
@@ -58,6 +61,7 @@ class JobIn(BaseModel):
     description: str = Field("", description="상황 설명. reel_ai는 옷·브랜드 등 사실 정보도 여기에 (없는 건 지어내지 않아요)")
     sources: list[SourceIn] = Field(default_factory=list, description="carousel: 근거 자료 (GET /topics/news 결과의 sources를 그대로)")
     ai_images: bool = Field(False, description="carousel: 슬라이드 배경을 AI로 생성 (실제 모드에선 비용이 들어요)")
+    series: str | None = Field(None, description="어떤 시리즈로 만들지 (GET /profile/{user_id}/series 목록의 series). 비면 기본 프로필")
     brief_id: str | None = Field(None, description="말로 한 브리프 (POST /briefs → 확인 POST /briefs/{id}/confirm). 확인한 것만 쓸 수 있어요")
 
 
@@ -88,6 +92,7 @@ class ReelIn(BaseModel):
     format: str = Field("릴스", description="같은 형식끼리만 비교해요 (예: 릴스, 캐러셀)")
     hook_type: str | None = Field(None, description="job_id 없이 등록할 때 후킹 구조 17종 이름")
     style_preset: str | None = None
+    series: str | None = Field(None, description="job_id 없이 등록할 때 어느 시리즈 릴스인지 (7일 성과가 그 시리즈 학습 기록에 쌓여요)")
 
 
 class MetricsIn(BaseModel):
@@ -127,7 +132,7 @@ def model_status():
 
 @app.post("/briefs")
 async def create_brief(user_id: str = Form("demo"), format: str = Form(""), text: str = Form(""),
-                       audio: UploadFile | None = File(None)):
+                       audio: UploadFile | None = File(None), series: str = Form("")):
     """말로 하는 브리프. 녹음(audio)이나 받아 적은 글(text) 중 하나를 보내요.
     → 브리프 초안(status: draft) 또는 질문(status: needs_input). 확인은 POST /briefs/{id}/confirm"""
     if format and format not in formats.FORMATS:
@@ -147,7 +152,7 @@ async def create_brief(user_id: str = Form("demo"), format: str = Form(""), text
         transcript = (transcript + "\n" + briefs.transcribe(path)).strip()
     if not transcript:
         raise HTTPException(400, "녹음(audio)이나 글(text) 중 하나는 보내 주세요")
-    return briefs.create(user_id, transcript, format, load_profile(user_id))
+    return briefs.create(user_id, transcript, format, load_profile(user_id, series or None))
 
 
 @app.get("/briefs/{brief_id}")
@@ -169,13 +174,25 @@ def confirm_brief(brief_id: str, body: BriefConfirmIn):
 
 @app.post("/profile")
 def put_profile(body: ProfileIn):
-    save_profile(body.user_id, body.markdown)
-    return {"saved": True}
+    if body.new and not series_id(body.series):
+        raise HTTPException(400, "새 시리즈 이름을 적어 주세요")
+    if body.new and profile_exists(body.user_id, body.series):
+        raise HTTPException(409, f"'{body.series}' 시리즈가 이미 있어요. 목록에서 골라 수정해 주세요")
+    save_profile(body.user_id, body.markdown, body.series)
+    return {"saved": True, "series": series_id(body.series)}
+
+
+@app.get("/profile/{user_id}/series")
+def get_series(user_id: str):
+    """내 시리즈 목록. 비슷한 릴스는 여기서 골라 만들고, 새 내용이면 새 시리즈를 만들어요."""
+    return {"user_id": user_id, "series": list_series(user_id)}
 
 
 @app.get("/profile/{user_id}")
-def get_profile(user_id: str):
-    return {"user_id": user_id, "markdown": load_profile(user_id)}
+def get_profile(user_id: str, series: str | None = None):
+    if series and not profile_exists(user_id, series):
+        raise HTTPException(404, f"'{series}' 시리즈가 없어요")
+    return {"user_id": user_id, "series": series_id(series), "markdown": load_profile(user_id, series)}
 
 
 @app.post("/character")
@@ -258,6 +275,8 @@ def create_job(body: JobIn):
         files = _files_of(body.upload_id)
     if formats.FORMATS[body.format]["needs_upload"] and not files:
         raise HTTPException(400, "사진·영상을 먼저 올려 주세요 (POST /uploads → upload_id)")
+    if body.series and not profile_exists(body.user_id, body.series):
+        raise HTTPException(404, f"'{body.series}' 시리즈가 없어요. 온보딩에서 먼저 만들어 주세요")
     brief = None
     if body.brief_id:
         record = briefs.load(body.brief_id)
@@ -266,10 +285,11 @@ def create_job(body: JobIn):
         if not record.get("confirmed"):
             raise HTTPException(400, "브리프를 먼저 확인해 주세요 (POST /briefs/{id}/confirm)")
         brief = record["brief"]
-    job_id = jobs.start_job(body.user_id, files, body.description, load_profile(body.user_id),
+    job_id = jobs.start_job(body.user_id, files, body.description, load_profile(body.user_id, body.series),
                             fmt=body.format, topic=body.topic or (brief or {}).get("topic") or "", brief=brief,
                             character_md=load_character(body.user_id) if body.format == "reel_ai" else "",
-                            sources=[s.model_dump() for s in body.sources], ai_images=body.ai_images)
+                            sources=[s.model_dump() for s in body.sources], ai_images=body.ai_images,
+                            series=series_id(body.series))
     return {"job_id": job_id}
 
 
@@ -336,7 +356,7 @@ def _perf(fn, *a, **kw):
 
 @app.post("/performance/reels")
 def register_reel(body: ReelIn):
-    hook_type, preset = body.hook_type, body.style_preset
+    hook_type, preset, series = body.hook_type, body.style_preset, series_id(body.series)
     if body.job_id:
         job = jobs.get_job(body.job_id)
         if not job or job["status"] != "done":
@@ -344,11 +364,12 @@ def register_reel(body: ReelIn):
         plan = job.get("plan") or {}
         hook_type = hook_type or (plan.get("hook") or {}).get("type")
         preset = preset or plan.get("style_preset")
+        series = job.get("series", "")
         if "format" not in body.model_fields_set:   # 형식을 안 적었으면 작업의 형식으로 (릴스 / 캐러셀)
             body.format = formats.get(job.get("format"))["perf_format"]
     hook_type = hooks.normalize(hook_type) if hook_type else None
     return _perf(performance.register_reel, body.user_id, body.posted_at, link=body.link, fmt=body.format,
-                 hook_type=hook_type, style_preset=preset, job_id=body.job_id, title=body.title)
+                 hook_type=hook_type, style_preset=preset, job_id=body.job_id, title=body.title, series=series)
 
 
 @app.post("/performance/reels/{reel_id}/metrics")

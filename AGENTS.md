@@ -34,7 +34,8 @@
 - `presets/`: 자막 프리셋, 후킹 구조 17종
 - `data/`: 떡상 게시물 DB (RAG)
 - `assets/fonts/`: 자막 폰트
-- `web/`: 빌드 없는 웹 화면. `web/onboarding/`은 질문에 답하면 style_profile.md를 만들고 `POST /profile`로 저장해요
+- `web/`: 빌드 없는 웹 화면. `web/onboarding/`은 시리즈를 고르거나 새로 만들고, 질문에 답하면 style_profile.md를 `POST /profile`로 저장해요.
+  프로필은 시리즈(예: 바이브코딩, 멜번 여행)마다 따로 있고 학습 기록도 따로 쌓여요. 작업할 때 `POST /jobs`의 `series`로 골라요
 - `members/`: 팀원별 목표, 워크플로우, 쓰는 툴
 
 ## 스킬 규칙
