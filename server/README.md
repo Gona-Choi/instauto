@@ -86,7 +86,7 @@ POST /jobs (brief_id)          확인한 브리프는 state["brief"]로 끝까�
 | `POST /briefs` | 말로 하는 브리프: form `audio`(녹음) 또는 `text`(받아 적은 글), `format` → 초안 또는 질문(`needs_input`) |
 | `GET /briefs/{id}` | 브리프 보기 |
 | `POST /briefs/{id}/confirm` | 사람 확인 `{"edits": {"mood": "밝게"}}` (고친 칸만, 안 고쳤으면 `{}`) |
-| `POST /profile` | 온보딩 결과 style_profile.md 저장 |
+| `POST /profile` | 온보딩 결과 style_profile.md 저장. 온보딩 웹은 서버를 켜고 http://localhost:8000/web/onboarding/ 에서 열어요 |
 | `GET /profile/{user_id}` | 프로필 보기 (학습 기록 포함) |
 | `GET /formats` | 만들 수 있는 형식 목록 |
 | `GET /topics?category=카페·맛집&k=5` | 오늘의 주제 k개 (기본 3, 최대 5) |

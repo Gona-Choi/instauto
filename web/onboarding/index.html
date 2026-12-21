@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>릴스 스타일 온보딩</title>
+<!--
+  온보딩 웹: 질문에 답하면 style_profile.md를 만들어요. 빌드 없이 이 파일 하나로 돌아가요.
+  - 서버와 같이 쓰기: cd server && .venv/bin/uvicorn app.main:app --reload → http://localhost:8000/web/onboarding/
+    '서버에 저장'을 누르면 POST /profile 로 저장돼요.
+  - 파일만 열어도 질문·미리보기·md 내려받기는 돼요 (서버 저장은 위 주소로 열어야 해요).
+  - 폰트는 ../../assets/fonts 에서 읽어요. 없는 폰트는 기본 글꼴로 보여요 (assets/fonts/README.md).
+-->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbit&family=Dongle:wght@400;700&family=Nanum+Gothic:wght@400;700;800&family=Nanum+Myeongjo:wght@700;800&display=swap">
+<style>
+@font-face{font-family:"NeujohB";src:url(../../assets/fonts/NeujohB.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"NeujohR";src:url(../../assets/fonts/NeujohR.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"SeoulHangang";src:url(../../assets/fonts/SeoulHangangB.ttf) format("truetype");font-display:swap}
+@font-face{font-family:"JejuMyeongjo";src:url(../../assets/fonts/JejuMyeongjo-Regular.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"PretendardB";src:url(../../assets/fonts/Pretendard-Bold.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Paperlogy";src:url(../../assets/fonts/Paperlogy-4Regular.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Kkubulim";src:url(../../assets/fonts/BMkkubulimTTF-Regular.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"ShinyarR";src:url(../../assets/fonts/ShinyarR.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"BareunB";src:url(../../assets/fonts/HakgyoansimBareondotumB.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"JejuDoldam";src:url(../../assets/fonts/EF_jejudoldam.ttf) format("truetype");font-display:swap}
+@font-face{font-family:"Cafe24Anemone";src:url(../../assets/fonts/Cafe24Ohsquare.woff) format("woff");font-display:swap}
+:root{--sans:"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;--serif:"AppleMyungjo","Nanum Myeongjo","Noto Serif KR",serif;--sk:-1.5px -1.5px 0 #000,1.5px -1.5px 0 #000,-1.5px 1.5px 0 #000,1.5px 1.5px 0 #000,0 1.5px 0 #000,0 -1.5px 0 #000,1.5px 0 0 #000,-1.5px 0 0 #000}
+body{margin:0;background:#F3F4F6;font-family:var(--sans);color:#17181C}
+.wrap{max-width:1200px;margin:0 auto;padding:28px 24px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:22px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.08em;color:#2F5BEA}
+h1{margin:0;font-size:28px;font-weight:800;letter-spacing:-.01em}
+h2{margin:0;font-size:22px;font-weight:800}
+.muted{font-size:14px;color:#5F636B}.small{font-size:12px;color:#5F636B;line-height:1.5}
+.cols{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.panel{flex:999 1 560px;min-width:0;background:#fff;border-radius:18px;padding:32px;box-sizing:border-box;display:flex;flex-direction:column;gap:26px}
+.side{flex:1 1 300px;max-width:360px;min-width:0;display:flex;flex-direction:column;gap:12px;margin:0 auto}
+.box{background:#fff;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{display:flex;flex-direction:column;gap:2px;border:1px solid #D5D7DD;background:#fff;border-radius:12px;padding:10px 16px;min-height:44px;font:inherit;font-size:14px;cursor:pointer;color:#17181C;text-align:left;justify-content:center}
+.chip:hover{border-color:#17181C}.chip.on{background:#17181C;color:#fff;border-color:#17181C}.sub{font-size:12px;color:#5F636B}.chip.on .sub{color:#C9CBD1}
+.seg{background:none;border:0;padding:0;flex:1 1 72px;text-align:left;font:inherit;font-size:12px;color:#5F636B;cursor:pointer;display:flex;flex-direction:column;gap:6px;min-height:44px}
+.seg .bar{height:4px;border-radius:2px;background:#DADCE1}.seg.done .bar{background:#17181C}.seg.cur .bar{background:#2F5BEA}.seg.cur{color:#17181C;font-weight:700}
+.inp{width:100%;box-sizing:border-box;border:1px solid #D5D7DD;border-radius:10px;padding:12px 14px;font:inherit;font-size:14px;min-height:44px;color:#17181C}
+.btn{border:0;border-radius:12px;padding:12px 22px;min-height:44px;font:inherit;font-size:15px;font-weight:700;cursor:pointer;background:#2F5BEA;color:#fff}.btn.ghost{background:#fff;color:#17181C;border:1px solid #D5D7DD}.btn.off{visibility:hidden}
+.card{border:1px solid #D5D7DD;background:#fff;border-radius:14px;padding:10px;cursor:pointer;font:inherit;text-align:left;display:flex;flex-direction:column;gap:8px;color:#17181C}.card.on{border:2px solid #2F5BEA;padding:9px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px}
+.mini{font-size:17px;background:#46525A;border-radius:8px;height:116px;display:flex;flex-direction:column;align-items:center;justify-content:space-around;padding:8px;font-family:var(--sans);position:relative;overflow:hidden}.mini span{position:relative}
+.bgm{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.upl{display:inline-flex;align-items:center;box-sizing:border-box;font-size:13px;padding:10px 14px}
+.sw{width:34px;height:34px;border-radius:50%;border:1px solid #C9CBD1;cursor:pointer;padding:0;flex:none}.sw.on{outline:3px solid #2F5BEA;outline-offset:2px}
+.swc{width:44px;height:44px;border:1px solid #C9CBD1;border-radius:10px;padding:2px;background:#fff;cursor:pointer}
+.capbtn{background:none;border:0;padding:4px 6px;margin:0;font:inherit;cursor:pointer;border-radius:8px;outline:2px dashed transparent;outline-offset:2px;max-width:100%}.capbtn:hover{outline-color:rgba(255,255,255,.55)}.capbtn.sel{outline-color:#fff}
+.pv{font-size:26px;font-family:var(--sans);position:relative;width:100%;aspect-ratio:9/16;border-radius:22px;overflow:hidden;background:#46525A}
+.lane{position:absolute;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:0 18px;box-sizing:border-box}
+.tag{font-size:11px;color:#fff;background:rgba(0,0,0,.5);padding:3px 8px;border-radius:999px}
+.ci,.cm,.cp{display:inline-block;line-height:1.3;font-weight:700;text-align:center;white-space:pre-line}.ci{font-size:1em;font-weight:800}.cm{font-size:.56em}.cp{font-size:.64em}
+.p01 .ci{color:#00CFC6;text-shadow:var(--sk)}.p01 .cm{color:#000;background:#00CFC6;padding:2px 6px}.p01 .cp{color:#000;background:#fff;padding:2px 6px;font-family:var(--serif)}
+.p03 .ci,.p03 .cm,.p03 .cp{font-family:"Nanum Gothic",var(--sans)}.p03 .ci{color:#CAF6FF;text-shadow:var(--sk);font-weight:700}.p03 .cm{color:#000;background:#CAF6FF;padding:2px 6px;font-weight:500}.p03 .cp{color:#fff;background:#000;padding:0 3px;font-weight:500}
+.p04 .ci,.p04 .cm,.p04 .cp{font-family:var(--serif)}.p04 .ci{color:#fff;text-shadow:var(--sk)}.p04 .cm{color:#DAF100;text-shadow:var(--sk)}.p04 .cp{color:#000;background:rgba(218,241,0,.83);padding:2px 6px}
+.p05 .ci{color:#fff;text-shadow:0 2px 5px rgba(0,0,0,.35)}.p05 .cm{color:#BBFFB4;font-weight:500;text-shadow:0 2px 4px rgba(0,0,0,.25)}.p05 .cp{font-family:"Orbit",var(--sans);color:#FF6EBD;text-shadow:var(--sk);font-weight:400}
+.p07 .ci{color:#000;background:#fff;padding:0 8px}.p07 .cm{color:#fff;text-shadow:var(--sk);font-weight:500}.p07 .cp{color:#6AFFFA;text-shadow:var(--sk);font-weight:800}
+.p09 .ci{color:#fff;text-shadow:var(--sk);font-weight:500}.p09 .cm{color:#000;background:#fff;padding:2px 6px}.p09 .cp{font-family:"Dongle",var(--sans);color:#BBFFB4;font-size:1.3em;font-weight:400;line-height:1;text-shadow:0 2px 4px rgba(0,0,0,.25)}
+.p10 .ci{color:#000;background:#FFC0ED;padding:2px 8px;font-size:.62em;font-weight:600}.p10 .cm{color:#fff;font-weight:800;text-shadow:var(--sk)}.p10 .cp{color:#67008C;background:#000;padding:2px 6px}
+.p01 .ci{font-family:"SeoulHangang",var(--sans);font-weight:400}.p01 .cm{font-family:"PretendardB",var(--sans);font-weight:700}.p01 .cp{font-family:"Nanum Myeongjo",var(--serif);font-weight:800}
+.p04 .ci,.p04 .cm,.p04 .cp{font-family:"JejuMyeongjo",var(--serif);font-weight:400}
+.p05 .ci{font-family:"NeujohB",var(--sans);font-weight:400}.p05 .cm{font-family:"NeujohR",var(--sans);font-weight:400}
+.p07 .ci{font-family:"NeujohB",var(--sans);font-weight:400}.p07 .cm{font-family:"Paperlogy",var(--sans);font-weight:400}.p07 .cp{font-family:"Kkubulim",var(--sans);font-weight:400}
+.p09 .ci{font-family:"ShinyarR",var(--sans);font-weight:400}.p09 .cm{font-family:"BareunB",var(--sans);font-weight:400}
+.p10 .ci{font-family:"PretendardB",var(--sans);font-weight:400}.p10 .cm{font-family:"Cafe24Anemone",var(--sans);font-weight:400}.p10 .cp{font-family:"JejuDoldam",var(--sans);font-weight:400}
+pre.md{margin:0;background:#17181C;color:#E8E9EC;border-radius:12px;padding:20px;font-size:13px;line-height:1.6;white-space:pre-wrap;font-family:ui-monospace,Menlo,monospace;max-height:520px;overflow:auto}
+.ok{color:#127A3B}.err{color:#B42318}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+// ---------------- 데이터 (질문, 프리셋, 예시 문구, 색) ----------------
+
+const STEPS = [
+  { t: '계정', title: '어떤 계정인가요?', desc: '계정의 목적과 주제를 알려주세요. 소재 분석 에이전트가 이걸 기준으로 장면을 골라요.', qs: [
+    { id: 'purpose', label: '이 계정으로 뭘 하고 싶나요?', hint: '하나만', opts: ['일상 기록', '팔로워 늘리기', '내 일·가게 홍보', '수익화'] },
+    { id: 'category', label: '주로 어떤 콘텐츠를 올리나요?', hint: '최대 3개', max: 3, opts: ['여행', '일상 브이로그', '카페·맛집', '해외생활', '교육·정보', '패션·뷰티', '신앙', '운동'] },
+    { id: 'source', label: '소재는 어떻게 준비하나요?', hint: '여러 개', max: 3, opts: [{ l: '내 사진·영상', s: '직접 찍은 것' }, { l: 'AI로 만든 이미지·영상', s: '다른 도구로 만든 클립을 올려요' }, { l: '상품 사진', s: '쇼핑몰·제휴 상품 이미지' }] },
+    { id: 'bio', label: '내 계정을 한 문장으로 소개하면?', hint: '선택', input: true, ph: '예: 주말마다 카페 찾아다니는 직장인의 기록' } ] },
+  { t: '타겟', title: '누가 봤으면 좋겠나요?', desc: '후킹 문구와 자막 언어가 시청자에 맞춰져요.', qs: [
+    { id: 'audience', label: '주 시청자', hint: '여러 개', max: 5, opts: ['친구·지인', '같은 관심사 한국인', '해외 거주 한인', '한국어 배우는 외국인', '여행 계획 중인 사람'] },
+    { id: 'age', label: '나이대', hint: '여러 개', max: 4, opts: ['10대', '20대 초', '20대 후~30대', '40대 이상'] },
+    { id: 'lang', label: '자막 언어', hint: '하나만', opts: ['한국어만', '영어만', '한국어 + 작은 영어'] },
+    { id: 'feel', label: '보고 나서 어떤 기분이었으면?', hint: '최대 2개', max: 2, opts: ['따뜻함', '웃김', '설렘', '유용함', '공감'] } ] },
+  { t: '말투', title: '어떤 말투로 쓸까요?', desc: '오른쪽 미리보기의 자막 문장이 바로 바뀌어요.', qs: [
+    { id: 'tone', label: '자막 말투', hint: '하나만', opts: [{ l: '반말', s: '오늘의 시작은 따뜻한 라떼야' }, { l: '존댓말', s: '오늘의 시작은 따뜻한 라떼예요' }, { l: '~함체', s: '오늘의 시작은 따뜻한 라떼임' }, { l: '독백체', s: '오늘의 시작은 따뜻한 라떼' }] },
+    { id: 'capmode', label: '자막을 얼마나 쓸까요?', hint: '하나만', opts: [{ l: '장소·음식 이름만', s: '망원동 산책길 · 딸기 라떼' }, { l: '장면마다 한 줄', s: '오늘의 시작은 따뜻한 라떼' }, { l: '말하는 내용 전부', s: '영상 속 말을 그대로 받아 적기' }, { l: '번호 라벨', s: 'LOOK 1 · STEP 2처럼 번호만' }, { l: '자막 없음', s: '첫 2초 후킹만 넣고 나머지는 영상으로' }] },
+    { id: 'emoji', label: '이모지 사용량', hint: '하나만', opts: ['안 씀', '포인트로 1~2개', '자주'] },
+    { id: 'humor', label: '유머 수준', hint: '1 진지함 · 5 드립 많음', opts: ['1', '2', '3', '4', '5'] },
+    { id: 'banned', label: '절대 쓰기 싫은 표현', hint: '쉼표로 구분', input: true, ph: '예: 역대급, 미쳤다' } ] },
+  { t: '후킹', title: '첫 2초, 어떻게 멈추게 할까요?', desc: '후킹 에이전트가 떡상 패턴 DB에서 이 스타일 위주로 찾아와요.', qs: [
+    { id: 'hook', label: '마음에 드는 후킹 스타일', hint: '여러 개 · 아래 문장은 예시예요. 실제 문구는 올린 사진·영상에 맞춰 매번 새로 만들어요', max: 6, opts: [{ l: '감성형', s: '비 오는 날엔 결국 여기로 온다' }, { l: '반전형', s: '줄 서는 이유가 따로 있었다' }, { l: '질문형', s: '여기 아직 모르는 사람 있어?' }, { l: '숫자형', s: '나의 주말 루틴 5가지' }, { l: '공감형', s: '월요일 아침 나만 이래?' }, { l: 'POV형', s: 'POV: 퇴근하자마자 눕는 나' }] },
+    { id: 'hookhold', label: '후킹은 얼마나 보여줄까요?', hint: '하나만', opts: [{ l: '첫 2초만', s: '이후엔 장면 자막으로' }, { l: '영상 내내 고정', s: 'POV형·룩북에 많이 써요' }] },
+    { id: 'exag', label: '과장은 어디까지 괜찮나요?', hint: '1 사실 그대로 · 5 낚시성도 OK', opts: ['1', '2', '3', '4', '5'] } ] },
+  { t: '자막', title: '자막 스타일을 골라주세요', desc: '사람이 미리 다듬어 둔 7가지 조합이에요. AI는 고른 조합 그대로만 자막을 입혀요.', preset: true },
+  { t: '구성·편집', title: '구성과 편집 리듬', desc: '편집 플래너가 컷 순서와 길이, 엔딩을 이 기준으로 짜요.', qs: [
+    { id: 'structure', label: '주로 어떤 구성으로 만드나요?', hint: '하나만', opts: [{ l: '스토리형', s: '하루나 여행의 흐름대로' }, { l: '리스트·룩북형', s: '아이템을 하나씩 나열' }, { l: '비포·애프터', s: '바뀌기 전과 후' }, { l: '따라하기', s: '단계별 방법' }] },
+    { id: 'voice', label: '내레이션', hint: '하나만', opts: ['자막만', 'AI 목소리', '내 목소리 녹음', '원본 소리만'] },
+    { id: 'length', label: '릴스 길이', hint: '하나만', opts: ['7초 이하', '10~15초', '20~30초'] },
+    { id: 'pace', label: '컷 속도', hint: '하나만', opts: [{ l: '느리게', s: '컷당 2~3초' }, { l: '보통', s: '컷당 1~2초' }, { l: '빠르게', s: '컷당 1초 미만' }] },
+    { id: 'ending', label: '엔딩', hint: '하나만', opts: ['그냥 끝', '다음 편 예고', '질문으로 댓글 유도', '댓글 키워드로 링크 받기', '저장·팔로우 요청'] },
+    { id: 'disclose', label: '제휴·광고 표시를 넣을까요?', hint: '수익화·제휴 콘텐츠라면 꼭', opts: [{ l: '자동으로 넣기', s: '링크를 통해 수수료를 받습니다' }, { l: '협찬일 때만', s: '올릴 때마다 물어보기' }, { l: '안 넣음', s: '제휴 링크가 없는 계정' }] } ] }
+];
+
+// sid(STYLE n)는 서버 app/tools/presets.py 의 DISPLAY_NAME 과 같아야 해요. md의 '프리셋:' 줄을 서버가 이걸로 읽어요.
+const PRESETS = [
+  { id: 'p01', sid: 'STYLE 1', name: '민트 형광 박스', mood: '또렷함 · 정보, 꿀팁', fonts: '서울한강체 B, Pretendard Bold, 나눔명조 ExtraBold' },
+  { id: 'p03', sid: 'STYLE 2', name: '연하늘 박스', mood: '깔끔, 무난 · 정보, 일상', fonts: '나눔고딕' },
+  { id: 'p04', sid: 'STYLE 3', name: '명조 + 형광 연두', mood: '세련 · 여행, 카페, 감성', fonts: '제주명조' },
+  { id: 'p05', sid: 'STYLE 4', name: '그림자만, 영상미', mood: '감성, 부드러움 · 브이로그, 여행', fonts: '느좋체 B/R, Orbit' },
+  { id: 'p07', sid: 'STYLE 5', name: '흰 박스 + 민트', mood: '트렌디 · 일상, 리뷰', fonts: '느좋체 B, 페이퍼로지, 배민 꾸불림' },
+  { id: 'p09', sid: 'STYLE 6', name: '흰 박스 + 큰 연두', mood: '안정감 · 정보, 교육', fonts: '신야르체 R, 학교안심 바른돋움 B, Dongle' },
+  { id: 'p10', sid: 'STYLE 7', name: '분홍 라벨 + 진보라', mood: '강렬함 · 리뷰, 반전, 재미', fonts: '카페24 아네모네 Bold, EF 제주돌담' }
+];
+
+const SAMPLES = (() => {
+  const S = {
+    '여행': { h: { '감성형': '비행기 창밖부터\n이미 설랜다', '반전형': '계획 없이 떠났는데\n여기가 최고였다', '질문형': '여기 아직\n모르는 사람 있어?', '숫자형': '2박 3일\n여행 코스 총정리', '공감형': '여행 첫날\n다들 이러지 않아?' }, m: '첫날 아침은\n바다 앞 카페', p: '인생 노을 맛집', lm: '제주 협재해변', lp: '흑돼지 김밥', en: 'Breakfast by the sea', e1: '✈️', e2: '🌅' },
+    '일상 브이로그': { h: { '감성형': '아무 일 없던 하루가\n제일 좋았다', '반전형': '출근 전 1시간,\n이렇게 바뀌었다', '질문형': '다들 퇴근하면\n뭐 해?', '숫자형': '나의 주말 루틴\n5가지', '공감형': '월요일 아침\n나만 이래?' }, m: '오늘의 시작은\n따뜻한 라떼', p: '결국 또 산 꽃 한 다발', lm: '망원동 산책길', lp: '딸기 라떼', en: 'A slow morning', e1: '☕', e2: '💐' },
+    '카페·맛집': { h: { '감성형': '비 오는 날엔\n결국 여기로 온다', '반전형': '줄 서는 이유가\n따로 있었다', '질문형': '이 디저트\n먹어본 사람?', '숫자형': '성수 카페\n3곳 정리', '공감형': '카페 가면\n사진부터 찍는 사람' }, m: '오늘의 디저트는\n무화과 타르트', p: '웨이팅 40분의 가치', lm: '성수동 골목 카페', lp: '무화과 타르트', en: 'Fig tart of the day', e1: '🍰', e2: '⏳' },
+    '해외생활': { h: { '감성형': '화면으로만 보던\n제자가 멜번에 왔다', '반전형': '한국어 배우는\n미국 학생이 호주에?', '질문형': '멜번에\n미국 제자가 왔다고?', '숫자형': '제자와 함께한\n멜번 3일 코스', '공감형': '온라인 수업 하는 사람\n다 공감' }, m: '첫 일정은\n레인웨이 커피', p: '호주엔 없는 트레이더 조', lm: 'Degraves St, Melbourne', lp: '무화과 라떼', en: 'Laneway coffee first', e1: '☕', e2: '🛍' },
+    '교육·정보': { h: { '감성형': '포기하고 싶던 날\n이 방법을 찾았다', '반전형': '공부 시간을 줄였더니\n성적이 올랐다', '질문형': '이거 모르고\n공부하는 사람?', '숫자형': '외우기 쉬운\n단어 암기법 3가지', '공감형': '시험 전날\n다들 이러잖아' }, m: '첫 번째는\n하루 10분 복습', p: '핵심은 반복 간격', lm: 'Step 1 · 10분 복습', lp: '에빙하우스 곡선', en: '10 minutes a day', e1: '📚', e2: '✏️' },
+    '패션·뷰티': { h: { '감성형': '가을엔 결국\n이 조합으로 돌아온다', '반전형': '만 원짜리 셔츠로\n이 핏이 나온다고?', '질문형': '이 컬러\n어울리는 사람?', '숫자형': '가을 데일리룩\n3가지', '공감형': '옷장 앞에서\n30분 고민하는 사람' }, m: '오늘의 포인트는\n브라운 니트', p: '만 원대 셔츠', lm: 'OOTD · 브라운 니트', lp: '와이드 슬랙스', en: 'Brown knit today', e1: '🤎', e2: '👖' },
+    '신앙': { h: { '감성형': '지친 한 주 끝에\n이 말씀을 만났다', '반전형': '처음 간 교회에서\n가족이 생겼다', '질문형': '다들 주일엔\n어떻게 보내?', '숫자형': '요즘 붙잡는\n말씀 3구절', '공감형': '주일 아침\n다들 이렇게 바쁘지?' }, m: '오늘의 말씀은\n시편 23편', p: '함께 나눈 저녁 식탁', lm: '주일 예배', lp: '목장 저녁 식사', en: 'Psalm 23 today', e1: '📖', e2: '🍽' },
+    '운동': { h: { '감성형': '땀 흘린 만큼\n가벼워진 하루', '반전형': '하루 15분으로\n3개월 만에 달라졌다', '질문형': '하체 운동\n이렇게 하는 사람?', '숫자형': '초보 하체 루틴\n4가지', '공감형': '운동 끝나고\n다들 이 표정이지?' }, m: '오늘은\n하체 하는 날', p: '스쿼트 50개 성공', lm: 'Leg day', lp: '스쿼트 3세트', en: 'Leg day', e1: '🏋️', e2: '🔥' }
+  };
+  const POV = { '여행': 'POV: 여행 가서도\n일정표 짜는 나', '일상 브이로그': 'POV: 퇴근하자마자\n눕는 나', '카페·맛집': 'POV: 디저트 보고\n지갑 여는 나', '해외생활': 'POV: 호주에서\n한국어 가르치는 나', '교육·정보': 'POV: 시험 전날\n벼락치기하는 나', '패션·뷰티': 'POV: 얼어 죽어도\n패딩 안 입는 나', '신앙': 'POV: 주일 아침\n늦잠 잔 나', '운동': 'POV: 운동 끝나고\n거울 보는 나' };
+  Object.keys(S).forEach((k) => { S[k].h['POV형'] = POV[k]; });
+  return S;
+})();
+
+const NUM = { '패션·뷰티': 'LOOK 1', '교육·정보': 'STEP 1', '운동': 'SET 1', '여행': 'DAY 1', '카페·맛집': 'No.1', '해외생활': 'DAY 1' };
+
+const SWATCHES = (() => {
+  const g = (name, list) => ({ name, items: list.map(([n, c]) => ({ name: n, c })) });
+  return [
+    g('무채색', [['흰색', '#FFFFFF'], ['연회색', '#D9D9D9'], ['회색', '#8A8A8A'], ['진회색', '#3A3A3A'], ['검정', '#000000']]),
+    g('포인트 컬러', [['민트', '#00CFC6'], ['연하늘', '#CAF6FF'], ['형광 연두', '#DAF100'], ['연두', '#BBFFB4'], ['분홍', '#FF6EBD'], ['아쿠아', '#6AFFFA'], ['연분홍', '#FFC0ED'], ['진보라', '#67008C']]),
+    g('선명한 색', [['빨강', '#FF3B30'], ['주황', '#FF9A3C'], ['노랑', '#FFE600'], ['초록', '#34C759'], ['파랑', '#2F80FF'], ['보라', '#8E5CFF']]),
+    g('파스텔', [['살구', '#FFD1B3'], ['레몬', '#FFF3A3'], ['민트크림', '#C9F2DC'], ['라벤더', '#DCCBFF'], ['베이비블루', '#BFE3FF'], ['로즈', '#F7C6D9']]),
+    g('차분한 색', [['아이보리', '#FFF8E7'], ['베이지', '#E8D8C3'], ['브라운', '#8B5E3C'], ['올리브', '#7A8450'], ['네이비', '#1F2A44'], ['버건디', '#7A1E2C'], ['카키', '#A39F7A']])
+  ];
+})();
+const SWATCH_LIST = SWATCHES.flatMap((g) => g.items);
+const LABELS = { hook: '후킹', main: '메인 자막', point: '포인트 자막' };
+
+// 서버 주소: 서버가 이 페이지를 보여 주면 같은 주소, 파일로 열면 로컬 서버
+const API = location.protocol.startsWith('http') ? '' : 'http://localhost:8000';
+
+// ---------------- 상태 ----------------
+
+const state = {
+  step: 0, sel: null, ov: {}, col: {}, recent: [], hexDraft: null,
+  bgUrl: '', bgType: '', bgName: '', bgErr: '',
+  preset: 'p05', bio: '', banned: '', userId: 'demo', saveMsg: '', saveOk: false,
+  a: {
+    purpose: [], category: [], source: ['내 사진·영상'],
+    audience: [], age: [], lang: ['한국어만'], feel: [],
+    tone: ['독백체'], capmode: ['장면마다 한 줄'], emoji: ['포인트로 1~2개'], humor: ['2'],
+    hook: ['감성형'], hookhold: ['첫 2초만'], exag: ['2'],
+    structure: ['스토리형'], disclose: ['협찬일 때만'], voice: ['자막만'], length: ['10~15초'], pace: ['보통'], ending: ['다음 편 예고']
+  }
+};
+
+function setState(patch, opts = {}) {
+  Object.assign(state, patch);
+  if (opts.previewOnly) renderPreview(); else render();
+}
+
+// ---------------- 동작 ----------------
+
+function toggle(qid, v) {
+  const q = STEPS.flatMap((s) => s.qs || []).find((x) => x.id === qid);
+  const a = { ...state.a };
+  const cur = a[qid] || [];
+  if (!q.max) a[qid] = [v];
+  else if (cur.includes(v)) a[qid] = cur.filter((x) => x !== v);
+  else a[qid] = cur.length >= q.max ? [...cur.slice(1), v] : [...cur, v];
+  const ov = { ...state.ov };
+  if (qid === 'category') { delete ov.hook; delete ov.main; delete ov.point; }
+  if (qid === 'hook') delete ov.hook;
+  if (['tone', 'capmode', 'emoji'].includes(qid)) { delete ov.main; delete ov.point; }
+  setState({ a, ov, sel: qid === 'capmode' ? null : state.sel });
+}
+
+function setColor(hex) {
+  const c = String(hex).toUpperCase();
+  const k = state.sel;
+  if (!k) return;
+  const recent = [c].concat(state.recent.filter((x) => x !== c)).slice(0, 8);
+  setState({ col: { ...state.col, [k]: c }, recent, hexDraft: null });
+}
+
+function pickMedia(input) {
+  const f = input.files && input.files[0];
+  input.value = '';
+  if (!f) return;
+  if (state.bgType === 'video' && state.bgUrl) URL.revokeObjectURL(state.bgUrl);
+  if (f.type.startsWith('video/')) return setState({ bgUrl: URL.createObjectURL(f), bgType: 'video', bgName: f.name, bgErr: '' });
+  if (!f.type.startsWith('image/')) return setState({ bgErr: '사진이나 영상 파일만 넣을 수 있어요.' });
+  const r = new FileReader();
+  r.onload = () => setState({ bgUrl: String(r.result), bgType: 'image', bgName: f.name, bgErr: '' });
+  r.onerror = () => setState({ bgErr: '파일을 읽지 못했어요. 다른 사진으로 해 보세요.' });
+  r.readAsDataURL(f);
+}
+
+function clearMedia() {
+  if (state.bgType === 'video' && state.bgUrl) URL.revokeObjectURL(state.bgUrl);
+  setState({ bgUrl: '', bgType: '', bgName: '', bgErr: '' });
+}
+
+async function saveProfile() {
+  const userId = (state.userId || '').trim();
+  if (!userId) return setState({ saveMsg: '내 이름(user_id)을 적어 주세요.', saveOk: false });
+  try {
+    const r = await fetch(API + '/profile', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_id: userId, markdown: vals().md }) });
+    if (!r.ok) throw new Error('서버 응답 ' + r.status);
+    setState({ saveMsg: `서버에 저장했어요 (user_id: ${userId}). 이제 릴스를 만들 때 이 프로필을 읽어요.`, saveOk: true });
+  } catch (e) {
+    setState({ saveMsg: '서버에 저장하지 못했어요. 서버를 켜고 http://localhost:8000/web/onboarding/ 으로 열어 주세요. (' + e.message + ')', saveOk: false });
+  }
+}
+
+function downloadMd() {
+  const blob = new Blob([vals().md + '\n'], { type: 'text/markdown;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'style_profile.md';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+async function copyMd() {
+  try { await navigator.clipboard.writeText(vals().md); setState({ saveMsg: '복사했어요.', saveOk: true }); }
+  catch { setState({ saveMsg: '복사하지 못했어요. 아래 내용을 직접 선택해서 복사해 주세요.', saveOk: false }); }
+}
+
+// ---------------- 계산 (미리보기 문구, md) ----------------
+
+function vals() {
+  const st = state, A = st.a;
+  const one = (k) => (A[k] || [])[0] || '';
+  const j = (k) => (A[k] || []).join(', ') || '-';
+  const P = PRESETS.find((p) => p.id === st.preset);
+  const catName = (A.category || []).find((x) => SAMPLES[x]) || '일상 브이로그';
+  const c = SAMPLES[catName];
+  const tone = one('tone');
+  const fin = (s) => {
+    const last = s.charCodeAt(s.length - 1);
+    const bat = last >= 0xAC00 && last <= 0xD7A3 ? (last - 0xAC00) % 28 !== 0 : false;
+    if (tone === '반말') return s + (bat ? '이야' : '야');
+    if (tone === '존댓말') return s + (bat ? '이에요' : '예요');
+    if (tone === '~함체') return s + '임';
+    return s;
+  };
+  const em = one('emoji');
+  const labelMode = one('capmode') === '장소·음식 이름만';
+  const noCap = one('capmode') === '자막 없음';
+  const numMode = one('capmode') === '번호 라벨';
+  let main = labelMode ? c.lm : fin(c.m);
+  let point = labelMode ? c.lp : fin(c.p);
+  if (em === '자주') { main += ' ' + c.e1; point += ' ' + c.e2; }
+  if (em === '포인트로 1~2개') point += ' ' + c.e2;
+  const ov = st.ov;
+  const cur3 = {
+    hook: ov.hook != null ? ov.hook : (c.h[one('hook')] || c.h['감성형']),
+    main: ov.main != null ? ov.main : main,
+    point: ov.point != null ? ov.point : point
+  };
+  const edited = ['hook', 'main', 'point'].filter((k) => ov[k] != null);
+  const colored = ['hook', 'main', 'point'].filter((k) => st.col[k]);
+  const swName = (hex) => { const f = SWATCH_LIST.find((s) => s.c === String(hex).toUpperCase()); return f ? f.name + ' ' + hex : hex; };
+  const logs = edited.map((k) => '- 온보딩에서 ' + LABELS[k] + ' 예시를 직접 고침: "' + String(ov[k]).replace(/\n/g, ' ') + '"')
+    .concat(colored.map((k) => '- 온보딩에서 ' + LABELS[k] + ' 글씨 색을 ' + swName(st.col[k]) + '(으)로 바꿈'));
+
+  // 이 형식(제목, '- 이름: 값')은 서버 app/profile.py 의 field() 가 읽어요. 바꾸면 서버도 같이 고쳐요.
+  const md = [
+    '# Style Profile', '_v1 · 온보딩에서 생성_', '',
+    '## 1. 계정 정체성', '- 한 줄 소개: ' + (st.bio || '-'), '- 목적: ' + j('purpose'), '- 카테고리: ' + j('category'), '- 소재: ' + j('source'), '',
+    '## 2. 타겟', '- 시청자: ' + j('audience'), '- 나이대: ' + j('age'), '- 자막 언어: ' + j('lang'), '- 원하는 감정: ' + j('feel'), '',
+    '## 3. 말투', '- 말투: ' + j('tone'), '- 자막 양: ' + j('capmode'), '- 이모지: ' + j('emoji'), '- 유머: ' + j('humor') + '/5', '- 금지 표현: ' + (st.banned || '-'), '',
+    '## 4. 후킹', '- 선호: ' + j('hook'), '- 후킹 노출: ' + j('hookhold'), '- 과장 허용: ' + j('exag') + '/5', '',
+    '## 5. 자막', '- 프리셋: ' + P.sid + ' (' + P.name + ')', '- 글꼴: ' + P.fonts, '- 위치: 인트로 위쪽 / 메인 중간 살짝 위 / 포인트 가운데 아래', '- 글씨 색 직접 지정: ' + (colored.length ? colored.map((k) => LABELS[k] + ' ' + swName(st.col[k])).join(', ') : '없음 (프리셋 색 그대로)'), '- 규칙: 영상당 프리셋 1개, 포인트 자막 최대 3번, 획 두께 11 이하', '',
+    '## 6. 구성·편집', '- 구성: ' + j('structure'), '- 내레이션: ' + j('voice'), '- 길이: ' + j('length'), '- 컷 속도: ' + j('pace'), '- 엔딩: ' + j('ending'), '- 제휴 표시: ' + j('disclose'), '',
+    '## 7. 학습 기록'
+  ].concat(logs.length ? logs : ['- (사용하면서 자동 추가)']).join('\n');
+
+  return { P, catName, c, cur3, swName, md, noCap, numMode, labelMode,
+    showCap: !noCap && !numMode, hookFixed: one('hookhold') === '영상 내내 고정', showAd: one('disclose') === '자동으로 넣기',
+    showEn: !labelMode && one('lang') === '한국어 + 작은 영어', numLabel: NUM[catName] || 'No.1' };
+}
+
+// ---------------- 그리기 ----------------
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const colStyle = (hex) => hex ? ` style="color:${esc(hex)}"` : '';
+
+function bgMedia(cls = 'bgm', withErr = false) {
+  if (state.bgType === 'image' && state.bgUrl) return `<img class="${cls}" src="${esc(state.bgUrl)}" alt=""${withErr ? ' data-err="img"' : ''}>`;
+  if (state.bgType === 'video' && state.bgUrl) return `<video class="${cls}" src="${esc(state.bgUrl)}" muted autoplay loop playsinline${withErr ? ' data-err="vid"' : ''}></video>`;
+  return '';
+}
+
+function render() {
+  const st = state, S = STEPS, step = st.step;
+  const isResult = step >= S.length;
+  const cur = isResult ? null : S[step];
+  const v = vals();
+  const segs = S.map((s, i) => `<button class="seg ${i < step ? 'done' : i === step ? 'cur' : ''}" data-act="go" data-i="${i}"><span class="bar"></span><span>${esc(s.t)}</span></button>`).join('');
+
+  let body = '';
+  if (!isResult && !cur.preset) {
+    body = '<div style="display:flex;flex-direction:column;gap:24px">' + cur.qs.map((q) => {
+      const head = `<div class="row" style="align-items:baseline"><label for="${q.id}" style="font-size:15px;font-weight:700">${esc(q.label)}</label><span class="small">${esc(q.hint)}</span></div>`;
+      if (q.input) return `<div style="display:flex;flex-direction:column;gap:10px">${head}<input id="${q.id}" class="inp" data-field="${q.id}" value="${esc(st[q.id])}" placeholder="${esc(q.ph)}"></div>`;
+      const chips = q.opts.map((o) => {
+        const l = typeof o === 'string' ? o : o.l, s = typeof o === 'string' ? '' : o.s;
+        const on = (st.a[q.id] || []).includes(l);
+        return `<button class="chip ${on ? 'on' : ''}" data-act="toggle" data-q="${q.id}" data-v="${esc(l)}"><span>${esc(l)}</span>${s ? `<span class="sub">${esc(s)}</span>` : ''}</button>`;
+      }).join('');
+      return `<div style="display:flex;flex-direction:column;gap:10px">${head}<div class="row">${chips}</div></div>`;
+    }).join('') + '</div>';
+  } else if (!isResult) {
+    body = `<div class="row" style="gap:10px 12px;background:#F3F4F6;border-radius:12px;padding:12px 14px">
+        <label for="mediaB" class="btn upl">내 사진·영상 넣기</label>
+        <input id="mediaB" class="vh" type="file" accept="image/*,video/*" data-media>
+        <span class="muted" style="font-size:13px;line-height:1.5;flex:1 1 220px">넣으면 7가지 카드와 오른쪽 미리보기 배경이 모두 바뀌어요. 자막과 어울리는지 비교해 보세요.</span>
+      </div>
+      <div class="grid">${PRESETS.map((p) => `<button class="card ${p.id === st.preset ? 'on' : ''}" data-act="preset" data-id="${p.id}">
+          <div class="mini ${p.id}">${bgMedia()}<span class="ci">인트로</span><span class="cm">메인 자막</span><span class="cp">포인트</span></div>
+          <span style="font-size:12px;font-weight:700;color:#2F5BEA">${p.sid}</span>
+          <span style="font-size:14px;font-weight:700">${esc(p.name)}</span>
+          <span class="small">${esc(p.mood)}</span></button>`).join('')}</div>`;
+  } else {
+    body = `<div class="row">
+        <label for="userId" style="font-size:14px;font-weight:700">내 이름 (user_id)</label>
+        <input id="userId" class="inp" style="width:180px" data-field="userId" value="${esc(st.userId)}" placeholder="예: jeongeun">
+        <button class="btn" data-act="save">서버에 저장</button>
+        <button class="btn ghost" data-act="download">.md 내려받기</button>
+        <button class="btn ghost" data-act="copy">복사</button>
+      </div>
+      ${st.saveMsg ? `<p class="small ${st.saveOk ? 'ok' : 'err'}" style="margin:0">${esc(st.saveMsg)}</p>` : ''}
+      <pre class="md">${esc(v.md)}</pre>`;
+  }
+
+  document.getElementById('app').innerHTML = `
+    <div class="top">
+      <div style="display:flex;flex-direction:column;gap:6px"><span class="eyebrow">REELS AGENT · 온보딩</span><h1>내 릴스 스타일 정하기</h1></div>
+      <span class="muted">${isResult ? '완료' : (step + 1) + ' / ' + S.length + ' 단계'}</span>
+    </div>
+    <div class="row">${segs}</div>
+    <div class="cols">
+      <div class="panel">
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <h2>${esc(isResult ? '스타일 프로필이 만들어졌어요' : cur.title)}</h2>
+          <p class="muted" style="margin:0;line-height:1.5">${esc(isResult ? '에이전트들이 릴스를 만들 때마다 이 style_profile.md를 읽어요. 쓰면서 고른 것과 고친 것은 7번 학습 기록에 쌓여요.' : cur.desc)}</p>
+        </div>
+        ${body}
+        <div style="display:flex;justify-content:space-between;gap:12px;border-top:1px solid #ECEDF0;padding-top:20px">
+          <button class="btn ghost ${step === 0 ? 'off' : ''}" data-act="prev">이전</button>
+          <button class="btn" data-act="next">${isResult ? '처음부터 수정' : step === S.length - 1 ? '프로필 만들기' : '다음'}</button>
+        </div>
+      </div>
+      <div class="side">
+        <span style="font-size:13px;font-weight:700;color:#5F636B">실시간 미리보기 · ${esc(v.catName)} 예시 문구</span>
+        <div class="row">
+          <label for="mediaA" class="btn ghost upl">배경 사진·영상 넣기</label>
+          <input id="mediaA" class="vh" type="file" accept="image/*,video/*" data-media>
+          ${st.bgUrl ? `<button class="btn ghost upl" data-act="clearMedia">빼기</button><span class="small" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px">${esc(st.bgName)}</span>` : ''}
+        </div>
+        ${st.bgErr ? `<p class="small err" style="margin:0">${esc(st.bgErr)}</p>` : ''}
+        <div id="pv"></div>
+        ${st.sel ? editorHtml(v) : '<p class="small" style="margin:0">미리보기의 자막을 누르면 문구와 글씨 색을 직접 고칠 수 있어요. 고친 내용은 학습 기록에 남아요.</p>'}
+        <div class="box" style="gap:4px"><span style="font-size:14px;font-weight:700">${esc(v.P.sid + ' · ' + v.P.name)}</span><span class="small">글꼴: ${esc(v.P.fonts)}</span></div>
+      </div>
+    </div>`;
+  renderPreview();
+}
+
+function renderPreview() {
+  const st = state, v = vals();
+  const btn = (k) => `capbtn ${st.sel === k ? 'sel' : ''}`;
+  document.getElementById('pv').outerHTML = `<div id="pv" class="pv ${st.preset}">
+    <div style="position:absolute;inset:0;background:#46525A;color:#C9CED2;font-size:13px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:14px;box-sizing:border-box">릴스 배경 사진</div>
+    ${bgMedia('bgm', true)}
+    <div class="lane" style="top:15%"><button class="${btn('hook')}" data-act="sel" data-k="hook" aria-label="후킹 자막 수정"><span class="ci"${colStyle(st.col.hook)}>${esc(v.cur3.hook)}</span></button>${v.hookFixed ? '<span class="tag">영상 내내 표시</span>' : ''}</div>
+    ${v.showCap ? `<div class="lane" style="top:42%"><button class="${btn('main')}" data-act="sel" data-k="main" aria-label="메인 자막 수정"><span class="cm"${colStyle(st.col.main)}>${esc(v.cur3.main)}</span></button>${v.showEn ? `<span style="font-size:11px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5)">${esc(v.c.en)}</span>` : ''}</div>
+      <div class="lane" style="top:62%"><button class="${btn('point')}" data-act="sel" data-k="point" aria-label="포인트 자막 수정"><span class="cp"${colStyle(st.col.point)}>${esc(v.cur3.point)}</span></button></div>` : ''}
+    ${v.noCap ? '<div class="lane" style="top:52%"><span class="tag" style="font-size:12px;padding:6px 12px">자막 없이 영상으로 보여줘요</span></div>' : ''}
+    ${v.numMode ? `<div style="position:absolute;top:6%;right:7%"><span class="cm">${esc(v.numLabel)}</span></div>` : ''}
+    ${v.showAd ? '<div class="lane" style="bottom:6%"><span style="font-size:10px;color:#fff;background:rgba(0,0,0,.45);padding:3px 8px;border-radius:4px">광고 · 링크를 통해 수수료를 받습니다</span></div>' : ''}
+  </div>`;
+  const pv = document.getElementById('pv');
+  pv.querySelectorAll('video').forEach((vd) => { vd.muted = true; const p = vd.play && vd.play(); if (p && p.catch) p.catch(() => {}); });
+  const img = pv.querySelector('[data-err="img"]');
+  if (img) img.onerror = () => setState({ bgErr: '이 사진은 브라우저에서 열리지 않아요. 아이폰 HEIC 사진이면 JPG로 바꿔서 넣어 주세요.' });
+  const vid = pv.querySelector('[data-err="vid"]');
+  if (vid) vid.onerror = () => setState({ bgErr: '이 영상은 미리보기에서 재생하지 못했어요. mp4 파일로 넣거나 사진으로 해 보세요.' });
+}
+
+function editorHtml(v) {
+  const st = state, k = st.sel, curCol = String(st.col[k] || '').toUpperCase();
+  const sw = (s) => `<button class="sw ${curCol === s.c ? 'on' : ''}" style="background:${s.c}" data-act="color" data-c="${s.c}" aria-label="${esc(s.name)}" title="${esc(s.name)}"></button>`;
+  const recent = st.recent.length ? `<div style="display:flex;flex-direction:column;gap:6px"><span class="small" style="font-weight:700">최근 쓴 색</span><div class="row" style="gap:6px">${st.recent.map((c) => sw({ name: v.swName(c), c })).join('')}</div></div>` : '';
+  const groups = SWATCHES.map((g) => `<div style="display:flex;flex-direction:column;gap:6px"><span class="small" style="font-weight:700">${esc(g.name)}</span><div class="row" style="gap:6px">${g.items.map(sw).join('')}</div></div>`).join('');
+  const hexText = st.hexDraft != null ? st.hexDraft : (st.col[k] || '');
+  return `<div class="box" style="border:2px solid #2F5BEA">
+    <label for="capEdit" style="font-size:14px;font-weight:700">${LABELS[k]} 문구 수정</label>
+    <textarea id="capEdit" class="inp" rows="3" style="resize:vertical;line-height:1.5" data-capedit>${esc(v.cur3[k])}</textarea>
+    <span class="small">줄바꿈하면 자막도 두 줄로 나와요.</span>
+    <div style="display:flex;flex-direction:column;gap:8px;border-top:1px solid #ECEDF0;padding-top:10px">
+      <span style="font-size:14px;font-weight:700">글씨 색</span>
+      ${recent}${groups}
+      <div class="row" style="border-top:1px solid #ECEDF0;padding-top:10px">
+        <label for="colPick" style="font-size:13px;font-weight:700">팔레트에서 고르기</label>
+        <input id="colPick" type="color" class="swc" value="${esc(st.col[k] || '#FFFFFF')}" data-colorpick>
+        <label for="colHex" style="font-size:13px;font-weight:700">색 코드</label>
+        <input id="colHex" class="inp" style="width:110px;font-family:ui-monospace,Menlo,monospace" value="${esc(hexText)}" placeholder="#FFE600" maxlength="7" data-hex>
+      </div>
+      <span class="small">${st.col[k] ? '지금 색: ' + esc(v.swName(st.col[k])) + ' · 박스·테두리는 프리셋 그대로예요' : '프리셋 기본 색이에요. 고르면 글씨 색만 바뀌어요'}</span>
+    </div>
+    <div class="row" style="justify-content:flex-end">
+      <button class="btn ghost" data-act="resetColor">색 되돌리기</button>
+      <button class="btn ghost" data-act="resetSel">예시로 되돌리기</button>
+      <button class="btn" data-act="doneSel">완료</button>
+    </div>
+  </div>`;
+}
+
+// ---------------- 이벤트 ----------------
+
+const app = document.getElementById('app');
+app.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const d = el.dataset;
+  switch (d.act) {
+    case 'go': return setState({ step: +d.i });
+    case 'toggle': return toggle(d.q, d.v);
+    case 'preset': return setState({ preset: d.id });
+    case 'prev': return setState({ step: Math.max(0, state.step - 1) });
+    case 'next': return setState({ step: state.step >= STEPS.length ? 0 : state.step + 1, saveMsg: '' });
+    case 'sel': return setState({ sel: d.k, hexDraft: null });
+    case 'color': return setColor(d.c);
+    case 'resetColor': { const c = { ...state.col }; delete c[state.sel]; return setState({ col: c, hexDraft: null }); }
+    case 'resetSel': { const o = { ...state.ov }; delete o[state.sel]; return setState({ ov: o }); }
+    case 'doneSel': return setState({ sel: null });
+    case 'clearMedia': return clearMedia();
+    case 'save': return saveProfile();
+    case 'download': return downloadMd();
+    case 'copy': return copyMd();
+  }
+});
+app.addEventListener('input', (e) => {
+  const t = e.target;
+  if (t.dataset.field) state[t.dataset.field] = t.value;            // 다시 그리지 않아서 입력 중 커서가 안 튀어요
+  else if (t.hasAttribute('data-capedit')) setState({ ov: { ...state.ov, [state.sel]: t.value } }, { previewOnly: true });
+});
+app.addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.hasAttribute('data-media')) pickMedia(t);
+  else if (t.hasAttribute('data-colorpick')) setColor(t.value);
+  else if (t.hasAttribute('data-hex')) {
+    let v = String(t.value).trim();
+    if (v && v[0] !== '#') v = '#' + v;
+    if (/^#[0-9a-fA-F]{6}$/.test(v)) setColor(v); else setState({ hexDraft: v });
+  }
+});
+
+render();
+</script>
+</body>
+</html>
