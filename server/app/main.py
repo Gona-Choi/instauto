@@ -3,13 +3,14 @@ import re
 import uuid
 from pathlib import Path
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import formats, jobs, performance
+from . import brief as briefs
+from . import formats, jobs, models, performance
 from .config import MOCK_MODE, ROOT_DIR, STORAGE_DIR
 from .profile import load_character, load_profile, record_event, save_character, save_profile
 from .tools import hooks
@@ -29,6 +30,8 @@ MAX_FILES = 20
 MAX_FILE_MB = 100
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp", ".heic"}
 VIDEO_EXT = {".mp4", ".mov", ".m4v", ".webm"}
+AUDIO_EXT = {".m4a", ".mp3", ".wav", ".aac", ".ogg", ".webm"}
+MAX_AUDIO_MB = 25
 
 
 class ProfileIn(BaseModel):
@@ -55,6 +58,11 @@ class JobIn(BaseModel):
     description: str = Field("", description="상황 설명. reel_ai는 옷·브랜드 등 사실 정보도 여기에 (없는 건 지어내지 않아요)")
     sources: list[SourceIn] = Field(default_factory=list, description="carousel: 근거 자료 (GET /topics/news 결과의 sources를 그대로)")
     ai_images: bool = Field(False, description="carousel: 슬라이드 배경을 AI로 생성 (실제 모드에선 비용이 들어요)")
+    brief_id: str | None = Field(None, description="말로 한 브리프 (POST /briefs → 확인 POST /briefs/{id}/confirm). 확인한 것만 쓸 수 있어요")
+
+
+class BriefConfirmIn(BaseModel):
+    edits: dict = Field(default_factory=dict, description="고친 칸만: {\"mood\": \"밝게\", \"scenes\": [...]} (안 고쳤으면 비워 두기)")
 
 
 class DecisionIn(BaseModel):
@@ -108,7 +116,55 @@ class TopicFeedbackIn(BaseModel):
 
 @app.get("/health")
 def health():
-    return {"ok": True, "mock_mode": MOCK_MODE}
+    return {"ok": True, "mock_mode": MOCK_MODE, "model_problems": models.problems()}
+
+
+@app.get("/models")
+def model_status():
+    """에이전트별로 어느 회사·모델을 쓰는지, 키가 있는지 (키 값은 보여주지 않아요)."""
+    return {"mock_mode": MOCK_MODE, "roles": models.status(), "problems": models.problems()}
+
+
+@app.post("/briefs")
+async def create_brief(user_id: str = Form("demo"), format: str = Form(""), text: str = Form(""),
+                       audio: UploadFile | None = File(None)):
+    """말로 하는 브리프. 녹음(audio)이나 받아 적은 글(text) 중 하나를 보내요.
+    → 브리프 초안(status: draft) 또는 질문(status: needs_input). 확인은 POST /briefs/{id}/confirm"""
+    if format and format not in formats.FORMATS:
+        raise HTTPException(400, f"형식은 {', '.join(formats.FORMATS)} 중 하나예요")
+    transcript = text.strip()
+    if audio is not None and audio.filename:
+        ext = Path(audio.filename).suffix.lower()
+        if ext not in AUDIO_EXT:
+            raise HTTPException(400, f"녹음 파일만 올릴 수 있어요 ({', '.join(sorted(AUDIO_EXT))})")
+        data = await audio.read()
+        if len(data) > MAX_AUDIO_MB * 1024 * 1024:
+            raise HTTPException(400, f"녹음은 {MAX_AUDIO_MB}MB까지예요")
+        folder = STORAGE_DIR / "briefs" / "audio"
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / f"{uuid.uuid4().hex[:12]}{ext}"
+        path.write_bytes(data)
+        transcript = (transcript + "\n" + briefs.transcribe(path)).strip()
+    if not transcript:
+        raise HTTPException(400, "녹음(audio)이나 글(text) 중 하나는 보내 주세요")
+    return briefs.create(user_id, transcript, format, load_profile(user_id))
+
+
+@app.get("/briefs/{brief_id}")
+def get_brief(brief_id: str):
+    record = briefs.load(brief_id)
+    if not record:
+        raise HTTPException(404, "브리프를 찾을 수 없어요")
+    return record
+
+
+@app.post("/briefs/{brief_id}/confirm")
+def confirm_brief(brief_id: str, body: BriefConfirmIn):
+    """사람이 브리프를 확인해요. 고친 칸이 있으면 edits 로 보내요."""
+    record = briefs.confirm(brief_id, body.edits)
+    if not record:
+        raise HTTPException(404, "확인할 브리프가 없어요 (질문에 먼저 답해서 POST /briefs 를 다시 보내 주세요)")
+    return record
 
 
 @app.post("/profile")
@@ -202,8 +258,16 @@ def create_job(body: JobIn):
         files = _files_of(body.upload_id)
     if formats.FORMATS[body.format]["needs_upload"] and not files:
         raise HTTPException(400, "사진·영상을 먼저 올려 주세요 (POST /uploads → upload_id)")
+    brief = None
+    if body.brief_id:
+        record = briefs.load(body.brief_id)
+        if not record:
+            raise HTTPException(404, "브리프를 찾을 수 없어요")
+        if not record.get("confirmed"):
+            raise HTTPException(400, "브리프를 먼저 확인해 주세요 (POST /briefs/{id}/confirm)")
+        brief = record["brief"]
     job_id = jobs.start_job(body.user_id, files, body.description, load_profile(body.user_id),
-                            fmt=body.format, topic=body.topic,
+                            fmt=body.format, topic=body.topic or (brief or {}).get("topic") or "", brief=brief,
                             character_md=load_character(body.user_id) if body.format == "reel_ai" else "",
                             sources=[s.model_dump() for s in body.sources], ai_images=body.ai_images)
     return {"job_id": job_id}

@@ -8,6 +8,7 @@ from pathlib import Path
 
 from ...config import MAX_REVIEW_ROUNDS, MOCK_MODE, PASS_SCORE, SKILLS_DIR
 from ...formats import get as get_format
+from ...models import assert_separate, model_for
 from ..state import ReelState, log
 
 RUBRIC = (SKILLS_DIR / "review-rubric.md")
@@ -31,7 +32,11 @@ def _real_judge(state: ReelState) -> dict:
     """TODO(평가 담당): RUBRIC 내용 + plan + profile_md 를 다른 회사 모델에 보내 JSON으로 받기.
     형식: {"score": 1~5, "items": {...}, "feedback": str, "target": "edit"|"analyze"|null}
     target 은 형식과 상관없이 'edit'(만든 결과를 고치기) / 'analyze'(소재·기획부터 다시) 둘 중 하나로 받아요.
-    state["format"] 으로 루브릭의 어느 부분을 쓸지 고르세요."""
+    state["format"] 으로 루브릭의 어느 부분을 쓸지 고르세요.
+    모델: model_for("reviewer") (기본 gemini). 작성과 같은 회사면 assert_separate() 가 멈춰요.
+    state["brief"] 가 있으면 '브리프대로 만들었는지'도 채점해요 (빠진 장면, 꼭 넣을 문구, 하지 말 것)."""
+    assert_separate()
+    spec = model_for("reviewer")  # noqa: F841  연결할 때 이 spec 으로 부르세요
     raise NotImplementedError("review.py 의 _real_judge 를 채우세요. 루브릭: " + str(Path(RUBRIC)))
 
 

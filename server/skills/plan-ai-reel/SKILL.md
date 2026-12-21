@@ -6,6 +6,7 @@ description: 주제와 설명으로 AI 생성 릴스(예: 패션)의 장면을 �
 # AI 릴스 장면 기획
 
 ## 입력 (payload)
+- `brief`: 사람이 확인한 브리프 (skills/organize-brief 출력). 있으면 장면 순서, `must_include`, `must_avoid`를 지켜요. 없으면 `null`
 - `topic`: 주제 (예: "겨울 니트 3가지 코디")
 - `description`: 사용자가 준 사실 정보. 옷 이름, 브랜드, 소재, 가격, 색 등은 **여기 있는 것만** 쓴다
 - `profile_md`: style_profile.md. 말투, 분위기, 길이, 금지 표현을 따른다
