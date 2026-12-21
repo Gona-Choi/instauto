@@ -45,6 +45,7 @@ def edit(state: ReelState) -> dict:
     refs = search_similar_posts(state.get("description", ""), category=field(md, "카테고리").split(",")[0].strip() or None,
                                 prefer_hooks=hook_types_from_profile(md))
     payload = {
+        "brief": state.get("brief"),
         "scenes": state.get("scenes", []),
         "description": state.get("description", ""),
         "profile_md": md,

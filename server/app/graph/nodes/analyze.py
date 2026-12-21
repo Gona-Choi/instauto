@@ -36,7 +36,7 @@ def _video_duration(path: str | None) -> float | None:
 
 def analyze(state: ReelState) -> dict:
     files = state.get("files", [])
-    payload = {"files": files, "description": state.get("description", ""),
+    payload = {"brief": state.get("brief"), "files": files, "description": state.get("description", ""),
                "profile_md": state.get("profile_md", "")}
     scenes = run_skill("analyze-material", payload, _mock)
 

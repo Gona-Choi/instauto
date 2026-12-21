@@ -130,7 +130,7 @@ def test_performance_uses_job_format():
 
 
 def test_topics_top5():
-    assert len(client.get("/topics", params={"category": "AI·테크", "k": 5}).json()["topics"]) == 5
+    assert len(client.get("/topics", params={"category": "AI 정보", "k": 5}).json()["topics"]) == 5
     assert len(client.get("/topics", params={"k": 99}).json()["topics"]) == 5
 
 

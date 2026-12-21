@@ -93,7 +93,7 @@ http://localhost:8000/docs 를 열면 API를 눌러 보며 해 볼 수 있어요
 4. `POST /jobs/{id}/decision`으로 답하면 이어서 진행해요. 캐러셀 이미지는 `GET /jobs/{id}/images/0`부터
 
 ```bash
-.venv/bin/python -m pytest -q   # 테스트 (LLM 없이 46개)
+.venv/bin/python -m pytest -q   # 테스트 (LLM 없이 56개)
 ```
 
 진짜 사진·영상으로 mp4까지 보고 싶으면 `.env`에서 `RENDER_VIDEO=true`로 바꾸세요.
@@ -155,7 +155,8 @@ instauto/
 - [x] 자막 배치와 렌더링: 진짜 사진·영상으로 1080×1920 mp4 생성
 - [x] 승인 버전 규칙: 사람이 승인한 버전만 렌더링
 - [x] 스타일 프로필 피드백 루프, 게시 후 성과 기록과 기준선 비교
-- [x] 테스트 46개, GitHub Actions CI
+- [x] 테스트 56개, GitHub Actions CI
+- [x] 에이전트별 모델 자리 (`GET /models`), 말로 시작하는 브리프 (`POST /briefs`)
 
 **남은 것** (코드에 `TODO`로 표시돼 있어요)
 
