@@ -81,7 +81,9 @@ pre.md{margin:0;background:#17181C;color:#E8E9EC;border-radius:12px;padding:20px
 const STEPS = [
   { t: '계정', title: '어떤 계정인가요?', desc: '계정의 목적과 주제를 알려주세요. 소재 분석 에이전트가 이걸 기준으로 장면을 골라요.', qs: [
     { id: 'purpose', label: '이 계정으로 뭘 하고 싶나요?', hint: '하나만', opts: ['일상 기록', '팔로워 늘리기', '내 일·가게 홍보', '수익화'] },
-    { id: 'category', label: '주로 어떤 콘텐츠를 올리나요?', hint: '최대 3개', max: 3, opts: ['여행', '일상 브이로그', '카페·맛집', '해외생활', '교육·정보', '패션·뷰티', '신앙', '운동'] },
+    // 이름은 서버 app/topics.py 의 CATEGORY_WORDS(주제 추천), 떡상 DB 카테고리와 같게 써요
+    { id: 'category', label: '주로 어떤 콘텐츠를 올리나요?', hint: '최대 3개 · 없으면 기타에 직접 적어요', max: 3, other: '기타',
+      otherPh: '예: 홈파티, 육아, 반려동물', opts: ['여행', '일상 브이로그', '카페·맛집', '해외생활', '교육·정보', 'AI 정보', '패션', '뷰티', '신앙', '운동', '기타'] },
     { id: 'source', label: '소재는 어떻게 준비하나요?', hint: '여러 개', max: 3, opts: [{ l: '내 사진·영상', s: '직접 찍은 것' }, { l: 'AI로 만든 이미지·영상', s: '다른 도구로 만든 클립을 올려요' }, { l: '상품 사진', s: '쇼핑몰·제휴 상품 이미지' }] },
     { id: 'bio', label: '내 계정을 한 문장으로 소개하면?', hint: '선택', input: true, ph: '예: 주말마다 카페 찾아다니는 직장인의 기록' } ] },
   { t: '타겟', title: '누가 봤으면 좋겠나요?', desc: '후킹 문구와 자막 언어가 시청자에 맞춰져요.', qs: [
@@ -122,21 +124,23 @@ const PRESETS = [
 
 const SAMPLES = (() => {
   const S = {
-    '여행': { h: { '감성형': '비행기 창밖부터\n이미 설랜다', '반전형': '계획 없이 떠났는데\n여기가 최고였다', '질문형': '여기 아직\n모르는 사람 있어?', '숫자형': '2박 3일\n여행 코스 총정리', '공감형': '여행 첫날\n다들 이러지 않아?' }, m: '첫날 아침은\n바다 앞 카페', p: '인생 노을 맛집', lm: '제주 협재해변', lp: '흑돼지 김밥', en: 'Breakfast by the sea', e1: '✈️', e2: '🌅' },
+    '여행': { h: { '감성형': '비행기 창밖부터\n이미 설렌다', '반전형': '계획 없이 떠났는데\n여기가 최고였다', '질문형': '여기 아직\n모르는 사람 있어?', '숫자형': '2박 3일\n여행 코스 총정리', '공감형': '여행 첫날\n다들 이러지 않아?' }, m: '첫날 아침은\n바다 앞 카페', p: '인생 노을 맛집', lm: '제주 협재해변', lp: '흑돼지 김밥', en: 'Breakfast by the sea', e1: '✈️', e2: '🌅' },
     '일상 브이로그': { h: { '감성형': '아무 일 없던 하루가\n제일 좋았다', '반전형': '출근 전 1시간,\n이렇게 바뀌었다', '질문형': '다들 퇴근하면\n뭐 해?', '숫자형': '나의 주말 루틴\n5가지', '공감형': '월요일 아침\n나만 이래?' }, m: '오늘의 시작은\n따뜻한 라떼', p: '결국 또 산 꽃 한 다발', lm: '망원동 산책길', lp: '딸기 라떼', en: 'A slow morning', e1: '☕', e2: '💐' },
     '카페·맛집': { h: { '감성형': '비 오는 날엔\n결국 여기로 온다', '반전형': '줄 서는 이유가\n따로 있었다', '질문형': '이 디저트\n먹어본 사람?', '숫자형': '성수 카페\n3곳 정리', '공감형': '카페 가면\n사진부터 찍는 사람' }, m: '오늘의 디저트는\n무화과 타르트', p: '웨이팅 40분의 가치', lm: '성수동 골목 카페', lp: '무화과 타르트', en: 'Fig tart of the day', e1: '🍰', e2: '⏳' },
     '해외생활': { h: { '감성형': '화면으로만 보던\n제자가 멜번에 왔다', '반전형': '한국어 배우는\n미국 학생이 호주에?', '질문형': '멜번에\n미국 제자가 왔다고?', '숫자형': '제자와 함께한\n멜번 3일 코스', '공감형': '온라인 수업 하는 사람\n다 공감' }, m: '첫 일정은\n레인웨이 커피', p: '호주엔 없는 트레이더 조', lm: 'Degraves St, Melbourne', lp: '무화과 라떼', en: 'Laneway coffee first', e1: '☕', e2: '🛍' },
     '교육·정보': { h: { '감성형': '포기하고 싶던 날\n이 방법을 찾았다', '반전형': '공부 시간을 줄였더니\n성적이 올랐다', '질문형': '이거 모르고\n공부하는 사람?', '숫자형': '외우기 쉬운\n단어 암기법 3가지', '공감형': '시험 전날\n다들 이러잖아' }, m: '첫 번째는\n하루 10분 복습', p: '핵심은 반복 간격', lm: 'Step 1 · 10분 복습', lp: '에빙하우스 곡선', en: '10 minutes a day', e1: '📚', e2: '✏️' },
-    '패션·뷰티': { h: { '감성형': '가을엔 결국\n이 조합으로 돌아온다', '반전형': '만 원짜리 셔츠로\n이 핏이 나온다고?', '질문형': '이 컬러\n어울리는 사람?', '숫자형': '가을 데일리룩\n3가지', '공감형': '옷장 앞에서\n30분 고민하는 사람' }, m: '오늘의 포인트는\n브라운 니트', p: '만 원대 셔츠', lm: 'OOTD · 브라운 니트', lp: '와이드 슬랙스', en: 'Brown knit today', e1: '🤎', e2: '👖' },
+    '패션': { h: { '감성형': '가을엔 결국\n이 조합으로 돌아온다', '반전형': '만 원짜리 셔츠로\n이 핏이 나온다고?', '질문형': '이 컬러\n어울리는 사람?', '숫자형': '가을 데일리룩\n3가지', '공감형': '옷장 앞에서\n30분 고민하는 사람' }, m: '오늘의 포인트는\n브라운 니트', p: '만 원대 셔츠', lm: 'OOTD · 브라운 니트', lp: '와이드 슬랙스', en: 'Brown knit today', e1: '🤎', e2: '👖' },
+    '뷰티': { h: { '감성형': '바르는 순간\n기분까지 바뀐다', '반전형': '비싼 것보다\n이게 더 오래갔다', '질문형': '이 색\n어울리는 사람?', '숫자형': '아침 메이크업\n5분 순서', '공감형': '오후만 되면\n무너지는 사람' }, m: '오늘의 포인트는\n코랄 립', p: '수정 화장 없이 저녁까지', lm: '데일리 메이크업', lp: '코랄 립', en: 'Coral lip today', e1: '💄', e2: '✨' },
+    'AI 정보': { h: { '감성형': '퇴근이 1시간\n빨라진 이유', '반전형': '코딩 몰라도\n이건 만들 수 있었다', '질문형': '이 기능\n아직 안 써 본 사람?', '숫자형': '이번 주 AI 소식\n3가지', '공감형': '같은 일 반복하는 사람\n다 모여' }, m: '오늘 써 본 건\n자동 정리 기능', p: '클릭 세 번이면 끝', lm: 'AI 툴 · 자동 정리', lp: '설정 3단계', en: 'Tried it today', e1: '🤖', e2: '⚡' },
     '신앙': { h: { '감성형': '지친 한 주 끝에\n이 말씀을 만났다', '반전형': '처음 간 교회에서\n가족이 생겼다', '질문형': '다들 주일엔\n어떻게 보내?', '숫자형': '요즘 붙잡는\n말씀 3구절', '공감형': '주일 아침\n다들 이렇게 바쁘지?' }, m: '오늘의 말씀은\n시편 23편', p: '함께 나눈 저녁 식탁', lm: '주일 예배', lp: '목장 저녁 식사', en: 'Psalm 23 today', e1: '📖', e2: '🍽' },
     '운동': { h: { '감성형': '땀 흘린 만큼\n가벼워진 하루', '반전형': '하루 15분으로\n3개월 만에 달라졌다', '질문형': '하체 운동\n이렇게 하는 사람?', '숫자형': '초보 하체 루틴\n4가지', '공감형': '운동 끝나고\n다들 이 표정이지?' }, m: '오늘은\n하체 하는 날', p: '스쿼트 50개 성공', lm: 'Leg day', lp: '스쿼트 3세트', en: 'Leg day', e1: '🏋️', e2: '🔥' }
   };
-  const POV = { '여행': 'POV: 여행 가서도\n일정표 짜는 나', '일상 브이로그': 'POV: 퇴근하자마자\n눕는 나', '카페·맛집': 'POV: 디저트 보고\n지갑 여는 나', '해외생활': 'POV: 호주에서\n한국어 가르치는 나', '교육·정보': 'POV: 시험 전날\n벼락치기하는 나', '패션·뷰티': 'POV: 얼어 죽어도\n패딩 안 입는 나', '신앙': 'POV: 주일 아침\n늦잠 잔 나', '운동': 'POV: 운동 끝나고\n거울 보는 나' };
+  const POV = { '여행': 'POV: 여행 가서도\n일정표 짜는 나', '일상 브이로그': 'POV: 퇴근하자마자\n눕는 나', '카페·맛집': 'POV: 디저트 보고\n지갑 여는 나', '해외생활': 'POV: 호주에서\n한국어 가르치는 나', '교육·정보': 'POV: 시험 전날\n벼락치기하는 나', '패션': 'POV: 얼어 죽어도\n패딩 안 입는 나', '뷰티': 'POV: 화장 다 하고\n약속 취소된 나', 'AI 정보': 'POV: AI한테\n일 시키고 쉬는 나', '신앙': 'POV: 주일 아침\n늦잠 잔 나', '운동': 'POV: 운동 끝나고\n거울 보는 나' };
   Object.keys(S).forEach((k) => { S[k].h['POV형'] = POV[k]; });
   return S;
 })();
 
-const NUM = { '패션·뷰티': 'LOOK 1', '교육·정보': 'STEP 1', '운동': 'SET 1', '여행': 'DAY 1', '카페·맛집': 'No.1', '해외생활': 'DAY 1' };
+const NUM = { '패션': 'LOOK 1', '뷰티': 'STEP 1', 'AI 정보': 'TIP 1', '교육·정보': 'STEP 1', '운동': 'SET 1', '여행': 'DAY 1', '카페·맛집': 'No.1', '해외생활': 'DAY 1' };
 
 const SWATCHES = (() => {
   const g = (name, list) => ({ name, items: list.map(([n, c]) => ({ name: n, c })) });
@@ -171,7 +175,7 @@ const state = {
   series: { id: '', name: '', isNew: true }, keepLogs: [],
   step: 0, sel: null, ov: {}, col: {}, recent: [], hexDraft: null,
   bgUrl: '', bgType: '', bgName: '', bgErr: '',
-  preset: 'p05', bio: '', banned: '', userId: localStorage.getItem('instauto.userId') || 'demo', saveMsg: '', saveOk: false,
+  preset: 'p05', bio: '', banned: '', categoryOther: '', userId: localStorage.getItem('instauto.userId') || 'demo', saveMsg: '', saveOk: false,
   a: JSON.parse(JSON.stringify(DEFAULT_A))
 };
 
@@ -260,11 +264,18 @@ function parseMd(md) {
   const get = (label) => { const l = lines.find((x) => x.startsWith('- ' + label + ':')); return l ? l.slice(label.length + 3).trim() : ''; };
   const allQs = STEPS.flatMap((s) => s.qs || []);
   const a = {};
+  let other = '';
   Object.entries(MD_LABELS).forEach(([label, qid]) => {
     const q = allQs.find((x) => x.id === qid);
     const valid = q.opts.map((o) => (typeof o === 'string' ? o : o.l));
     const raw = get(label).replace(/\/5$/, '');
-    const picked = raw.split(',').map((x) => x.trim()).filter((x) => valid.includes(x));
+    let vals = raw.split(',').map((x) => x.trim()).filter((x) => x && x !== '-');
+    if (qid === 'category') {
+      vals = vals.flatMap((x) => (x === '패션·뷰티' ? ['패션', '뷰티'] : x === 'AI·테크' ? ['AI 정보'] : [x]));
+      const extra = vals.filter((x) => !valid.includes(x));
+      if (extra.length) { other = extra.join(', '); vals = vals.filter((x) => valid.includes(x)).concat('기타'); }
+    }
+    const picked = vals.filter((x) => valid.includes(x));
     if (picked.length) a[qid] = q.max ? picked.slice(0, q.max) : picked.slice(0, 1);
   });
   const shown = get('프리셋');
@@ -272,7 +283,7 @@ function parseMd(md) {
   const i7 = lines.findIndex((l) => l.startsWith('## 7.'));
   const logs = i7 < 0 ? [] : lines.slice(i7 + 1).filter((l) => l.startsWith('- ') && !l.includes('(사용하면서 자동 추가)'));
   const dash = (v) => (v === '-' ? '' : v);
-  return { a, preset: P && P.id, bio: dash(get('한 줄 소개')), banned: dash(get('금지 표현')), logs };
+  return { a, preset: P && P.id, bio: dash(get('한 줄 소개')), banned: dash(get('금지 표현')), categoryOther: other, logs };
 }
 
 const FRESH = { step: 0, sel: null, ov: {}, col: {}, hexDraft: null, saveMsg: '', saveOk: false };
@@ -281,7 +292,7 @@ async function openSeries(id, name) {
   try {
     const p = parseMd(await fetchMd(id));
     setState({ ...FRESH, screen: 'steps', step: STEPS.length, series: { id, name, isNew: false },
-      a: { ...JSON.parse(JSON.stringify(DEFAULT_A)), ...p.a }, preset: p.preset || 'p05', bio: p.bio, banned: p.banned, keepLogs: p.logs });
+      a: { ...JSON.parse(JSON.stringify(DEFAULT_A)), ...p.a }, preset: p.preset || 'p05', bio: p.bio, banned: p.banned, categoryOther: p.categoryOther, keepLogs: p.logs });
   } catch (e) {
     setState({ listMsg: '시리즈를 열지 못했어요. (' + e.message + ')' });
   }
@@ -296,7 +307,7 @@ async function newSeries() {
   if (latest) { try { base = parseMd(await fetchMd(latest.series)); } catch (e) { /* 못 가져오면 처음부터 */ } }
   const a = JSON.parse(JSON.stringify(DEFAULT_A));
   SHARED_KEYS.forEach((k) => { if (base.a[k]) a[k] = base.a[k]; });
-  setState({ ...FRESH, screen: 'steps', series: { id: '', name, isNew: true }, a, preset: 'p05',
+  setState({ ...FRESH, screen: 'steps', series: { id: '', name, isNew: true }, a, preset: 'p05', categoryOther: '',
     bio: base.bio, banned: base.banned, keepLogs: [], newName: '', newErr: '',
     saveMsg: latest ? `'${latest.name}'에서 말투·타겟 답을 가져왔어요. 이 시리즈에 맞게 바꿔도 돼요.` : '' , saveOk: true });
 }
@@ -336,6 +347,7 @@ function vals() {
   const st = state, A = st.a;
   const one = (k) => (A[k] || [])[0] || '';
   const j = (k) => (A[k] || []).join(', ') || '-';
+  const catText = () => (A.category || []).map((c) => (c === '기타' ? (st.categoryOther || '').trim() || '기타' : c)).join(', ') || '-';
   const P = PRESETS.find((p) => p.id === st.preset);
   const catName = (A.category || []).find((x) => SAMPLES[x]) || '일상 브이로그';
   const c = SAMPLES[catName];
@@ -372,7 +384,7 @@ function vals() {
   const md = [
     '# Style Profile', '_v1 · 온보딩에서 생성_', '',
     '## 1. 계정 정체성'].concat(st.series.name && (st.series.isNew || st.series.id) ? ['- 시리즈: ' + st.series.name] : []).concat([
-    '- 한 줄 소개: ' + (st.bio || '-'), '- 목적: ' + j('purpose'), '- 카테고리: ' + j('category'), '- 소재: ' + j('source'), '',
+    '- 한 줄 소개: ' + (st.bio || '-'), '- 목적: ' + j('purpose'), '- 카테고리: ' + catText(), '- 소재: ' + j('source'), '',
     '## 2. 타겟', '- 시청자: ' + j('audience'), '- 나이대: ' + j('age'), '- 자막 언어: ' + j('lang'), '- 원하는 감정: ' + j('feel'), '',
     '## 3. 말투', '- 말투: ' + j('tone'), '- 자막 양: ' + j('capmode'), '- 이모지: ' + j('emoji'), '- 유머: ' + j('humor') + '/5', '- 금지 표현: ' + (st.banned || '-'), '',
     '## 4. 후킹', '- 선호: ' + j('hook'), '- 후킹 노출: ' + j('hookhold'), '- 과장 허용: ' + j('exag') + '/5', '',
@@ -456,7 +468,9 @@ function render() {
         const on = (st.a[q.id] || []).includes(l);
         return `<button class="chip ${on ? 'on' : ''}" data-act="toggle" data-q="${q.id}" data-v="${esc(l)}"><span>${esc(l)}</span>${s ? `<span class="sub">${esc(s)}</span>` : ''}</button>`;
       }).join('');
-      return `<div style="display:flex;flex-direction:column;gap:10px">${head}<div class="row">${chips}</div></div>`;
+      const otherOn = q.other && (st.a[q.id] || []).includes(q.other);
+      const otherBox = otherOn ? `<input class="inp" style="max-width:360px" aria-label="${esc(q.other)} 직접 입력" data-field="${q.id}Other" value="${esc(st[q.id + 'Other'])}" placeholder="${esc(q.otherPh)}">` : '';
+      return `<div style="display:flex;flex-direction:column;gap:10px">${head}<div class="row">${chips}</div>${otherBox}</div>`;
     }).join('') + '</div>';
   } else if (!isResult) {
     body = `<div class="row" style="gap:10px 12px;background:#F3F4F6;border-radius:12px;padding:12px 14px">
