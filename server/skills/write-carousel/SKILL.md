@@ -6,6 +6,7 @@ description: 주제로 인스타그램 캐러셀(표지 + 슬라이드 3~10장)�
 # 캐러셀 글쓰기
 
 ## 입력 (payload)
+- `brief`: 사람이 확인한 브리프 (skills/organize-brief 출력). 있으면 장면 순서, `must_include`, `must_avoid`를 지켜요. 없으면 `null`
 - `topic`: 주제 (주제 추천에서 고른 것 등)
 - `description`: 사용자가 준 설명과 사실 정보
 - `sources`: 근거 자료 목록(`url`, `title`, `published_at`). AI 소식 TOP5에서 넘어온다. **사실은 여기 있는 것만** 쓰고, 출력의 `sources`에 `S1`, `S2`처럼 id를 붙여 옮긴다

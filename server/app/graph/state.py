@@ -17,6 +17,9 @@ class ReelState(TypedDict, total=False):
     character_md: str         # AI 릴스: 내 캐릭터 설정 (POST /character)
     sources: list[dict]       # 캐러셀: 근거 자료 [{"id", "url", "title", "published_at"}] (AI 소식 TOP5에서 넘어옴)
     ai_images: bool           # 캐러셀: 슬라이드 배경을 AI로 생성할지
+    brief: dict | None        # 말로 한 설명을 정리하고 사람이 확인한 브리프 (app/brief.py). 없으면 None
+                              # {"format", "topic", "goal", "audience", "mood", "scenes": [{"order", "desc", "text"}],
+                              #  "must_include", "must_avoid", "caption_notes", "open_questions"}
 
     # ② 소재 분석 결과
     scenes: list[dict]        # [{"file", "kind", "desc", "interest", "usable", "reason", "duration"}]

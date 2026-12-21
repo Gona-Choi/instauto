@@ -12,8 +12,9 @@ from .tools.trends import get_trending_searches
 CATEGORY_WORDS = {
     "카페·맛집": ["카페", "디저트", "맛집", "빵", "커피", "케이크"],
     "여행": ["여행", "호텔", "항공", "축제", "바다", "눈"],
-    "패션·뷰티": ["코트", "패딩", "니트", "화장품", "립", "향수"],
-    "AI·테크": ["AI", "인공지능", "챗GPT", "GPT", "클로드", "제미나이", "오픈AI", "엔비디아"],
+    "패션": ["코트", "패딩", "니트", "코디", "룩북", "신발"],
+    "뷰티": ["화장품", "립", "향수", "스킨케어", "메이크업"],
+    "AI 정보": ["AI", "인공지능", "챗GPT", "GPT", "클로드", "제미나이", "오픈AI", "엔비디아"],
     "운동": ["러닝", "마라톤", "헬스", "필라테스", "요가"],
 }
 SEASONAL = {
@@ -50,4 +51,4 @@ def suggest_news_topics(k: int = 5, hours: int = 30) -> dict:
     if MOCK_MODE and len(topics) < k:
         for t in MOCK_NEWS[: k - len(topics)]:
             topics.append({"topic": t, "reason": "가짜 소식 (뉴스를 못 가져왔을 때)", "source": "mock", "coverage": 0, "sources": []})
-    return {"category": "AI·테크", "topics": topics[:k], "articles_checked": len(articles)}
+    return {"category": "AI 정보", "topics": topics[:k], "articles_checked": len(articles)}

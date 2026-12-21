@@ -29,7 +29,8 @@
 
 - `server/app/graph/`: LangGraph 뼈대와 노드 (analyze, ai_reel, carousel, edit, rule_check, review, human, render)
 - `server/app/tools/`: 코드로 하는 도구 (규칙 검사, 자막 배치, 렌더링, RAG, 트렌드)
-- `server/skills/`: 스킬 지침 (`analyze-material`, `plan-ai-reel`, `edit-reel`, `write-carousel`, `review-rubric.md`)
+- `server/skills/`: 스킬 지침 (`organize-brief`, `analyze-material`, `plan-ai-reel`, `edit-reel`, `write-carousel`, `review-rubric.md`)
+- `server/app/models.py`: 에이전트별 모델 자리 (`MODEL_역할=회사:모델`). 검토는 작성과 다른 회사
 - `presets/`: 자막 프리셋, 후킹 구조 17종
 - `data/`: 떡상 게시물 DB (RAG)
 - `assets/fonts/`: 자막 폰트
