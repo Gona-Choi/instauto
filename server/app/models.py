@@ -21,6 +21,13 @@ ROLES: dict[str, tuple[str, str, str]] = {
     "voice": ("MODEL_VOICE", "elevenlabs", "음성·음악: 내레이션, 배경음악"),
 }
 
+# 구독으로 도는 CLI (API 키 없음, app/cli_agents.py). 각자 자기 컴퓨터에서 로그인해서 써요.
+#   claude-code: `claude -p` (Claude 구독)   codex: `codex exec` (ChatGPT 구독)
+CLI_PROVIDERS = {"claude-code": "claude", "codex": "codex"}
+
+# 어느 회사 모델인지 (검토는 작성과 다른 회사여야 해요). 여기 없으면 이름 그대로 회사로 봐요.
+COMPANY = {"claude-code": "anthropic", "codex": "openai", "openai": "openai", "anthropic": "anthropic"}
+
 # 회사 → API 키 환경 변수. 여기 없는 회사(예: dreamina)도 쓸 수 있고, 그때는 키 확인을 건너뛰어요.
 PROVIDER_KEYS: dict[str, str] = {
     "anthropic": "ANTHROPIC_API_KEY",
@@ -67,9 +74,14 @@ def problems() -> list[str]:
     """설정에서 고쳐야 할 점. 서버를 막지는 않고 /models 와 /health 에 보여줘요."""
     out = []
     w, r = model_for("writer"), model_for("reviewer")
-    if w.provider == r.provider:
+    if COMPANY.get(w.provider, w.provider) == COMPANY.get(r.provider, r.provider):
         out.append(f"검토(MODEL_REVIEWER={r.label})가 작성(MODEL_WRITER={w.label})과 같은 회사예요. "
                    "같은 모델이 자기 결과를 채점하지 않게 다른 회사로 바꿔 주세요.")
+    import shutil
+    for role in ("writer", "reviewer"):
+        s = model_for(role)
+        if s.provider in CLI_PROVIDERS and not shutil.which(CLI_PROVIDERS[s.provider]):
+            out.append(f"{role} = {s.label} 인데 {CLI_PROVIDERS[s.provider]} 명령이 없어요. 설치하고 로그인해 주세요.")
     return out
 
 

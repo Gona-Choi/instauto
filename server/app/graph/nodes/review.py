@@ -4,6 +4,7 @@
 루브릭은 형식(릴스 / 캐러셀)마다 항목이 조금 달라요.
 점수가 PASS_SCORE 미만이면 어디로 되돌릴지(target) 정하고, MAX_REVIEW_ROUNDS 를 넘으면 사람에게 넘겨요.
 """
+import json
 from pathlib import Path
 
 from ...config import MAX_REVIEW_ROUNDS, MOCK_MODE, PASS_SCORE, SKILLS_DIR
@@ -29,15 +30,37 @@ def _mock_judge(state: ReelState) -> dict:
 
 
 def _real_judge(state: ReelState) -> dict:
-    """TODO(평가 담당): RUBRIC 내용 + plan + profile_md 를 다른 회사 모델에 보내 JSON으로 받기.
-    형식: {"score": 1~5, "items": {...}, "feedback": str, "target": "edit"|"analyze"|null}
-    target 은 형식과 상관없이 'edit'(만든 결과를 고치기) / 'analyze'(소재·기획부터 다시) 둘 중 하나로 받아요.
-    state["format"] 으로 루브릭의 어느 부분을 쓸지 고르세요.
-    모델: model_for("reviewer") (기본 gemini). 작성과 같은 회사면 assert_separate() 가 멈춰요.
-    state["brief"] 가 있으면 '브리프대로 만들었는지'도 채점해요 (빠진 장면, 꼭 넣을 문구, 하지 말 것)."""
+    """루브릭 + 계획서 + 프로필을 작성과 '다른 회사' 모델(기본 codex)에 보내 JSON으로 받아요.
+    형식: {"score": 1~5, "items": {...}, "feedback": str, "target": "edit"|"analyze"|null}"""
+    from ...cli_agents import AgentError, ask_json
+
     assert_separate()
-    spec = model_for("reviewer")  # noqa: F841  연결할 때 이 spec 으로 부르세요
-    raise NotImplementedError("review.py 의 _real_judge 를 채우세요. 루브릭: " + str(Path(RUBRIC)))
+    spec = model_for("reviewer")
+    if spec.provider not in ("claude-code", "codex"):
+        raise AgentError(f"검토 = {spec.label} 는 아직 연결되지 않았어요. server/.env 에서 MODEL_REVIEWER=codex 로 정해 주세요")
+    fmt = state.get("format") or "reel_footage"
+    payload = {"format": fmt, "plan": state.get("plan"), "scenes": state.get("scenes"), "brief": state.get("brief"),
+               "description": state.get("description", ""), "profile_md": state.get("profile_md", ""),
+               "violations": state.get("violations", []), "review_round": state.get("review_round", 0)}
+    prompt = "\n\n".join([
+        "너는 인스타그램 릴스·캐러셀 검토 에이전트야. 만든 에이전트와 다른 회사 모델이라 냉정하게 채점해.",
+        RUBRIC.read_text(encoding="utf-8"),
+        f"# 이번 형식: {fmt}\n이 형식에 맞는 루브릭 항목만 써.",
+        "# 검토할 것 (JSON)\n" + json.dumps(payload, ensure_ascii=False, indent=1, default=str),
+        "# 답하는 법\n루브릭의 출력 형식 JSON 하나만 출력해. 설명, 코드블록 없이.",
+    ])
+    r = ask_json(spec.provider, prompt, spec.model)
+    if not isinstance(r, dict):
+        raise AgentError("검토 결과가 JSON 객체가 아니에요")
+    try:
+        score = float(r.get("score"))
+    except (TypeError, ValueError):
+        raise AgentError(f"검토 점수를 읽을 수 없어요: {r.get('score')!r}")
+    target = r.get("target") if r.get("target") in ("edit", "analyze") else None
+    if score < PASS_SCORE and target is None:
+        target = "edit"  # 기준 미달인데 되돌릴 곳이 없으면 만든 결과부터 고쳐요
+    return {"score": round(max(1.0, min(5.0, score)), 1), "items": r.get("items") or {},
+            "feedback": str(r.get("feedback") or ""), "target": target, "by": spec.label}
 
 
 def review(state: ReelState) -> dict:

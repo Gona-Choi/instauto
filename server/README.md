@@ -157,7 +157,17 @@ tests/test_flow.py
 | 렌더러 | `tools/render.py`, `tools/caption_layout.py` | 완성: 컷 자르기(세로는 꽉 채워 자르기, 가로·가로 사진은 흐린 배경), 자막 PNG overlay(여러 줄 같은 크기, 박스 하나, 넘치면 같은 비율 축소), 후킹은 처음 2초(그동안 컷 자막 숨김), point 자막은 서서히 사라짐. 캡컷 글자 크기 계수 `CAPCUT_SIZE_TO_PX=6.3`은 캡컷 렌더 화면으로 실측. 남은 일: BGM, point grow 효과, 배경 박스 여백 실측 |
 | 프론트 | 이 README의 API 표 | 업로드 → 진행 화면 → 후킹 고르기 → 결과 |
 
-`.env`에서 `MOCK_MODE=false`로 바꾸면 하네스와 검토가 진짜 모드로 바뀌어요. 각자 노드를 바꿀 땐 `MOCK_MODE=true`로 두고 자기 노드만 진짜로 바꿔서 테스트하는 걸 추천해요.
+`.env`에서 `MOCK_MODE=false`로 바꾸면 하네스와 검토가 진짜 모드로 바뀌어요.
+
+**구독으로 진짜 모드 돌리기 (API 키 없이)**: 작성은 `claude -p`(Claude 구독), 검토는 `codex exec`(ChatGPT 구독)로 불러요 (`app/cli_agents.py`).
+```
+MOCK_MODE=false
+RENDER_VIDEO=true
+MODEL_WRITER=claude-code
+MODEL_REVIEWER=codex
+```
+미리 터미널에서 `claude`를 한 번 실행해 로그인하고, `npm install -g @openai/codex` 후 `codex login` 해 두세요. `GET /models`의 `problems`에 빠진 게 보여요.
+소재 분석 때 사진은 바르게 돌린 JPEG로, 영상은 일정 간격 프레임(최대 10장)으로 만들어 에이전트가 직접 봐요. 소리는 아직 안 들어요. 각자 노드를 바꿀 땐 `MOCK_MODE=true`로 두고 자기 노드만 진짜로 바꿔서 테스트하는 걸 추천해요.
 
 ## 알아둘 점
 
