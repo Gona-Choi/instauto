@@ -138,6 +138,7 @@ instauto/
 ├── presets/                   자막 프리셋, 후킹 구조 17종 (JSON)
 ├── data/                      떡상 게시물 DB 양식 (RAG)
 ├── assets/fonts/              자막 폰트
+├── web/onboarding/            온보딩 웹: 답하면 style_profile.md를 만들어 서버에 저장 (/web/onboarding/)
 ├── members/                   팀원별 목표와 워크플로우 (gona.md 등)
 ├── AGENTS.md                  에이전트와 팀원이 지킬 규칙
 └── CONTRIBUTING.md            브랜치·커밋·PR 규칙

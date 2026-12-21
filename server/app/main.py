@@ -6,10 +6,11 @@ from pathlib import Path
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import formats, jobs, performance
-from .config import MOCK_MODE, STORAGE_DIR
+from .config import MOCK_MODE, ROOT_DIR, STORAGE_DIR
 from .profile import load_character, load_profile, record_event, save_character, save_profile
 from .tools import hooks
 from .daily import get_daily, start_scheduler
@@ -18,6 +19,11 @@ from .topics import suggest_topics
 app = FastAPI(title="인스타 콘텐츠 에이전트 서버", version="0.2.0")
 start_scheduler()  # DAILY_NEWS_AT 이 있으면 매일 아침 AI 소식 TOP5를 만들어 둬요
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"], allow_methods=["*"], allow_headers=["*"])
+
+# 웹 화면 (빌드 없는 HTML). 온보딩: http://localhost:8000/web/onboarding/ → '서버에 저장'이 POST /profile 로 가요.
+# 페이지가 ../../assets/fonts 로 폰트를 읽어서, 폰트 폴더도 같은 경로로 열어 둬요.
+app.mount("/web", StaticFiles(directory=ROOT_DIR / "web", html=True), name="web")
+app.mount("/assets/fonts", StaticFiles(directory=ROOT_DIR / "assets" / "fonts"), name="fonts")
 
 MAX_FILES = 20
 MAX_FILE_MB = 100

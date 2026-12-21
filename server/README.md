@@ -65,7 +65,7 @@ POST /jobs
 
 | 주소 | 하는 일 |
 |---|---|
-| `POST /profile` | 온보딩 결과 style_profile.md 저장 |
+| `POST /profile` | 온보딩 결과 style_profile.md 저장. 온보딩 웹은 서버를 켜고 http://localhost:8000/web/onboarding/ 에서 열어요 |
 | `GET /profile/{user_id}` | 프로필 보기 (학습 기록 포함) |
 | `GET /formats` | 만들 수 있는 형식 목록 |
 | `GET /topics?category=카페·맛집&k=5` | 오늘의 주제 k개 (기본 3, 최대 5) |
