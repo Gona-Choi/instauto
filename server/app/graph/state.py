@@ -12,7 +12,8 @@ class ReelState(TypedDict, total=False):
     topic: str                # 주제 (주제 추천에서 골랐거나 직접 입력). 캐러셀·AI 릴스의 출발점
     description: str          # 사용자가 쓴 상황 설명. AI 릴스는 옷·브랜드 등 사실 정보도 여기에
     files: list[dict]         # [{"name", "path", "kind": "image"|"video"}]. AI 릴스는 생성한 파일이 여기 쌓여요
-    profile_md: str           # style_profile.md 내용
+    series: str               # 시리즈 이름 (예: 바이브코딩). 비면 기본 프로필. 학습 기록이 시리즈마다 따로 쌓여요
+    profile_md: str           # style_profile.md 내용 (고른 시리즈의 것)
     character_md: str         # AI 릴스: 내 캐릭터 설정 (POST /character)
     sources: list[dict]       # 캐러셀: 근거 자료 [{"id", "url", "title", "published_at"}] (AI 소식 TOP5에서 넘어옴)
     ai_images: bool           # 캐러셀: 슬라이드 배경을 AI로 생성할지

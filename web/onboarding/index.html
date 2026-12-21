@@ -156,17 +156,23 @@ const API = location.protocol.startsWith('http') ? '' : 'http://localhost:8000';
 
 // ---------------- 상태 ----------------
 
+const DEFAULT_A = {
+  purpose: [], category: [], source: ['내 사진·영상'],
+  audience: [], age: [], lang: ['한국어만'], feel: [],
+  tone: ['독백체'], capmode: ['장면마다 한 줄'], emoji: ['포인트로 1~2개'], humor: ['2'],
+  hook: ['감성형'], hookhold: ['첫 2초만'], exag: ['2'],
+  structure: ['스토리형'], disclose: ['협찬일 때만'], voice: ['자막만'], length: ['10~15초'], pace: ['보통'], ending: ['다음 편 예고']
+};
+// 새 시리즈를 만들 때 최근 시리즈에서 그대로 가져오는 답 (나·계정 공통). 나머지는 시리즈마다 새로 골라요
+const SHARED_KEYS = ['purpose', 'audience', 'age', 'lang', 'feel', 'tone', 'capmode', 'emoji', 'humor'];
+
 const state = {
+  screen: 'home', seriesList: null, listMsg: '', newName: '', newErr: '',
+  series: { id: '', name: '', isNew: true }, keepLogs: [],
   step: 0, sel: null, ov: {}, col: {}, recent: [], hexDraft: null,
   bgUrl: '', bgType: '', bgName: '', bgErr: '',
-  preset: 'p05', bio: '', banned: '', userId: 'demo', saveMsg: '', saveOk: false,
-  a: {
-    purpose: [], category: [], source: ['내 사진·영상'],
-    audience: [], age: [], lang: ['한국어만'], feel: [],
-    tone: ['독백체'], capmode: ['장면마다 한 줄'], emoji: ['포인트로 1~2개'], humor: ['2'],
-    hook: ['감성형'], hookhold: ['첫 2초만'], exag: ['2'],
-    structure: ['스토리형'], disclose: ['협찬일 때만'], voice: ['자막만'], length: ['10~15초'], pace: ['보통'], ending: ['다음 편 예고']
-  }
+  preset: 'p05', bio: '', banned: '', userId: localStorage.getItem('instauto.userId') || 'demo', saveMsg: '', saveOk: false,
+  a: JSON.parse(JSON.stringify(DEFAULT_A))
 };
 
 function setState(patch, opts = {}) {
@@ -216,16 +222,97 @@ function clearMedia() {
   setState({ bgUrl: '', bgType: '', bgName: '', bgErr: '' });
 }
 
-async function saveProfile() {
-  const userId = (state.userId || '').trim();
-  if (!userId) return setState({ saveMsg: '내 이름(user_id)을 적어 주세요.', saveOk: false });
+// ---------------- 시리즈 (서버) ----------------
+
+const SERVER_HINT = '서버를 켜고 http://localhost:8000/web/onboarding/ 으로 열어 주세요.';
+
+async function api(path, opts) {
+  const r = await fetch(API + path, opts);
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.detail || '서버 응답 ' + r.status);
+  return body;
+}
+
+async function loadSeries() {
+  const uid = (state.userId || '').trim() || 'demo';
+  localStorage.setItem('instauto.userId', uid);
   try {
-    const r = await fetch(API + '/profile', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ user_id: userId, markdown: vals().md }) });
-    if (!r.ok) throw new Error('서버 응답 ' + r.status);
-    setState({ saveMsg: `서버에 저장했어요 (user_id: ${userId}). 이제 릴스를 만들 때 이 프로필을 읽어요.`, saveOk: true });
+    const d = await api('/profile/' + encodeURIComponent(uid) + '/series');
+    setState({ seriesList: d.series, listMsg: '' });
   } catch (e) {
-    setState({ saveMsg: '서버에 저장하지 못했어요. 서버를 켜고 http://localhost:8000/web/onboarding/ 으로 열어 주세요. (' + e.message + ')', saveOk: false });
+    setState({ seriesList: [], listMsg: '내 시리즈를 불러오지 못했어요. ' + SERVER_HINT + ' 새로 만들기와 md 내려받기는 서버 없이도 돼요.' });
+  }
+}
+
+async function fetchMd(id) {
+  const q = id ? '?series=' + encodeURIComponent(id) : '';
+  return (await api('/profile/' + encodeURIComponent(state.userId) + q)).markdown;
+}
+
+// md의 '- 이름: 값' 줄 → 화면 답. 서버 app/profile.py 의 field() 와 같은 규칙으로 읽어요
+const MD_LABELS = { '목적': 'purpose', '카테고리': 'category', '소재': 'source', '시청자': 'audience', '나이대': 'age',
+  '자막 언어': 'lang', '원하는 감정': 'feel', '말투': 'tone', '자막 양': 'capmode', '이모지': 'emoji', '유머': 'humor',
+  '선호': 'hook', '후킹 노출': 'hookhold', '과장 허용': 'exag', '구성': 'structure', '내레이션': 'voice', '길이': 'length',
+  '컷 속도': 'pace', '엔딩': 'ending', '제휴 표시': 'disclose' };
+
+function parseMd(md) {
+  const lines = String(md).split('\n');
+  const get = (label) => { const l = lines.find((x) => x.startsWith('- ' + label + ':')); return l ? l.slice(label.length + 3).trim() : ''; };
+  const allQs = STEPS.flatMap((s) => s.qs || []);
+  const a = {};
+  Object.entries(MD_LABELS).forEach(([label, qid]) => {
+    const q = allQs.find((x) => x.id === qid);
+    const valid = q.opts.map((o) => (typeof o === 'string' ? o : o.l));
+    const raw = get(label).replace(/\/5$/, '');
+    const picked = raw.split(',').map((x) => x.trim()).filter((x) => valid.includes(x));
+    if (picked.length) a[qid] = q.max ? picked.slice(0, q.max) : picked.slice(0, 1);
+  });
+  const shown = get('프리셋');
+  const P = PRESETS.find((p) => shown === p.sid || shown.startsWith(p.sid + ' '));
+  const i7 = lines.findIndex((l) => l.startsWith('## 7.'));
+  const logs = i7 < 0 ? [] : lines.slice(i7 + 1).filter((l) => l.startsWith('- ') && !l.includes('(사용하면서 자동 추가)'));
+  const dash = (v) => (v === '-' ? '' : v);
+  return { a, preset: P && P.id, bio: dash(get('한 줄 소개')), banned: dash(get('금지 표현')), logs };
+}
+
+const FRESH = { step: 0, sel: null, ov: {}, col: {}, hexDraft: null, saveMsg: '', saveOk: false };
+
+async function openSeries(id, name) {
+  try {
+    const p = parseMd(await fetchMd(id));
+    setState({ ...FRESH, screen: 'steps', step: STEPS.length, series: { id, name, isNew: false },
+      a: { ...JSON.parse(JSON.stringify(DEFAULT_A)), ...p.a }, preset: p.preset || 'p05', bio: p.bio, banned: p.banned, keepLogs: p.logs });
+  } catch (e) {
+    setState({ listMsg: '시리즈를 열지 못했어요. (' + e.message + ')' });
+  }
+}
+
+async function newSeries() {
+  const name = (state.newName || '').trim();
+  if (!name) return setState({ newErr: '시리즈 이름을 적어 주세요. 예: 바이브코딩, 멜번 여행' });
+  if ((state.seriesList || []).some((s) => s.name === name)) return setState({ newErr: `'${name}' 시리즈가 이미 있어요. 목록에서 골라 수정해 주세요.` });
+  let base = { a: {}, bio: '', banned: '' };
+  const latest = (state.seriesList || [])[0];
+  if (latest) { try { base = parseMd(await fetchMd(latest.series)); } catch (e) { /* 못 가져오면 처음부터 */ } }
+  const a = JSON.parse(JSON.stringify(DEFAULT_A));
+  SHARED_KEYS.forEach((k) => { if (base.a[k]) a[k] = base.a[k]; });
+  setState({ ...FRESH, screen: 'steps', series: { id: '', name, isNew: true }, a, preset: 'p05',
+    bio: base.bio, banned: base.banned, keepLogs: [], newName: '', newErr: '',
+    saveMsg: latest ? `'${latest.name}'에서 말투·타겟 답을 가져왔어요. 이 시리즈에 맞게 바꿔도 돼요.` : '' , saveOk: true });
+}
+
+async function saveProfile() {
+  const userId = (state.userId || '').trim() || 'demo';
+  const s = state.series;
+  try {
+    const d = await api('/profile', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_id: userId, markdown: vals().md, series: s.isNew ? s.name : (s.id || null), new: s.isNew }) });
+    const id = d.series || '';
+    setState({ series: { id, name: s.name, isNew: false }, keepLogs: parseMd(vals().md).logs, ov: {}, col: {},
+      saveOk: true, saveMsg: id ? `저장했어요. 릴스를 만들 때 series 칸에 이 이름(${id})을 넣으면 이 시리즈 스타일로 만들어요.` : '저장했어요. series를 비우고 만들면 이 기본 프로필을 써요.' });
+    loadSeries();
+  } catch (e) {
+    setState({ saveMsg: '서버에 저장하지 못했어요. ' + (e.message.startsWith('서버 응답') || e.message === 'Failed to fetch' ? SERVER_HINT : '') + ' (' + e.message + ')', saveOk: false });
   }
 }
 
@@ -233,7 +320,7 @@ function downloadMd() {
   const blob = new Blob([vals().md + '\n'], { type: 'text/markdown;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'style_profile.md';
+  a.download = 'style_profile' + (state.series.name ? '_' + state.series.name.replace(/[^\w가-힣-]+/g, '_') : '') + '.md';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
@@ -284,16 +371,20 @@ function vals() {
   // 이 형식(제목, '- 이름: 값')은 서버 app/profile.py 의 field() 가 읽어요. 바꾸면 서버도 같이 고쳐요.
   const md = [
     '# Style Profile', '_v1 · 온보딩에서 생성_', '',
-    '## 1. 계정 정체성', '- 한 줄 소개: ' + (st.bio || '-'), '- 목적: ' + j('purpose'), '- 카테고리: ' + j('category'), '- 소재: ' + j('source'), '',
+    '## 1. 계정 정체성'].concat(st.series.name && (st.series.isNew || st.series.id) ? ['- 시리즈: ' + st.series.name] : []).concat([
+    '- 한 줄 소개: ' + (st.bio || '-'), '- 목적: ' + j('purpose'), '- 카테고리: ' + j('category'), '- 소재: ' + j('source'), '',
     '## 2. 타겟', '- 시청자: ' + j('audience'), '- 나이대: ' + j('age'), '- 자막 언어: ' + j('lang'), '- 원하는 감정: ' + j('feel'), '',
     '## 3. 말투', '- 말투: ' + j('tone'), '- 자막 양: ' + j('capmode'), '- 이모지: ' + j('emoji'), '- 유머: ' + j('humor') + '/5', '- 금지 표현: ' + (st.banned || '-'), '',
     '## 4. 후킹', '- 선호: ' + j('hook'), '- 후킹 노출: ' + j('hookhold'), '- 과장 허용: ' + j('exag') + '/5', '',
     '## 5. 자막', '- 프리셋: ' + P.sid + ' (' + P.name + ')', '- 글꼴: ' + P.fonts, '- 위치: 인트로 위쪽 / 메인 중간 살짝 위 / 포인트 가운데 아래', '- 글씨 색 직접 지정: ' + (colored.length ? colored.map((k) => LABELS[k] + ' ' + swName(st.col[k])).join(', ') : '없음 (프리셋 색 그대로)'), '- 규칙: 영상당 프리셋 1개, 포인트 자막 최대 3번, 획 두께 11 이하', '',
     '## 6. 구성·편집', '- 구성: ' + j('structure'), '- 내레이션: ' + j('voice'), '- 길이: ' + j('length'), '- 컷 속도: ' + j('pace'), '- 엔딩: ' + j('ending'), '- 제휴 표시: ' + j('disclose'), '',
     '## 7. 학습 기록'
-  ].concat(logs.length ? logs : ['- (사용하면서 자동 추가)']).join('\n');
+  ]);
+  // 예전 학습 기록은 그대로 두고 이번에 고친 것만 덧붙여요 (다시 저장해도 안 사라져요)
+  const allLogs = [...new Set(st.keepLogs.concat(logs))];
+  const mdText = md.concat(allLogs.length ? allLogs : ['- (사용하면서 자동 추가)']).join('\n');
 
-  return { P, catName, c, cur3, swName, md, noCap, numMode, labelMode,
+  return { P, catName, c, cur3, swName, md: mdText, noCap, numMode, labelMode,
     showCap: !noCap && !numMode, hookFixed: one('hookhold') === '영상 내내 고정', showAd: one('disclose') === '자동으로 넣기',
     showEn: !labelMode && one('lang') === '한국어 + 작은 영어', numLabel: NUM[catName] || 'No.1' };
 }
@@ -309,7 +400,46 @@ function bgMedia(cls = 'bgm', withErr = false) {
   return '';
 }
 
+function renderHome() {
+  const st = state, list = st.seriesList;
+  const day = (iso) => (iso || '').slice(0, 10);
+  const cards = (list || []).map((r) => `<div class="card" style="cursor:default">
+      <span style="font-size:16px;font-weight:800">${esc(r.name)}</span>
+      <span class="small">${esc(r.category || '카테고리 없음')}</span>
+      <span class="small">자막: ${esc(r.preset || '-')}</span>
+      <span class="small">후킹: ${esc(r.hook || '-')}</span>
+      <span class="small" style="color:#8A8E96">고친 날 ${esc(day(r.updated_at))}${r.series ? ' · series: ' + esc(r.series) : ' · series 비움'}</span>
+      <button class="btn ghost" style="font-size:14px;padding:8px 14px" data-act="openSeries" data-id="${esc(r.series)}" data-name="${esc(r.name)}">보기·수정</button>
+    </div>`).join('');
+  document.getElementById('app').innerHTML = `
+    <div class="top">
+      <div style="display:flex;flex-direction:column;gap:6px"><span class="eyebrow">REELS AGENT · 온보딩</span><h1>내 릴스 시리즈</h1></div>
+      <div class="row">
+        <label for="userId" class="small" style="font-weight:700">user_id</label>
+        <input id="userId" class="inp" style="width:140px;min-height:40px;padding:8px 12px" data-field="userId" value="${esc(st.userId)}">
+        <button class="btn ghost" style="min-height:40px;padding:8px 14px;font-size:14px" data-act="loadList">불러오기</button>
+      </div>
+    </div>
+    <div class="panel" style="flex:none">
+      <p class="muted" style="margin:0;line-height:1.6">비슷한 릴스는 만들어 둔 시리즈를 골라서 만들고, 새로운 내용이면 새 시리즈를 만들어요.
+        시리즈마다 후킹·자막·구성이 따로 있고, <b>학습 기록도 시리즈마다 따로 쌓여요</b>. 릴스를 만들 때(POST /jobs) <code>series</code>에 시리즈 이름을 넣어요.</p>
+      ${st.listMsg ? `<p class="small err" style="margin:0">${esc(st.listMsg)}</p>` : ''}
+      ${list === null ? '<p class="small" style="margin:0">불러오는 중…</p>' : ''}
+      <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">
+        ${cards}
+        <div class="card" style="cursor:default;border-style:dashed">
+          <span style="font-size:16px;font-weight:800">+ 새로 만들기</span>
+          <span class="small">${list && list.length ? '말투·타겟은 최근 시리즈에서 가져오고, 나머지만 새로 골라요' : '처음이면 여기서 시작해요'}</span>
+          <input id="newName" class="inp" data-field="newName" value="${esc(st.newName)}" placeholder="시리즈 이름 (예: 바이브코딩)">
+          ${st.newErr ? `<span class="small err">${esc(st.newErr)}</span>` : ''}
+          <button class="btn" style="font-size:14px;padding:8px 14px" data-act="newSeries">새 시리즈 만들기</button>
+        </div>
+      </div>
+    </div>`;
+}
+
 function render() {
+  if (state.screen === 'home') return renderHome();
   const st = state, S = STEPS, step = st.step;
   const isResult = step >= S.length;
   const cur = isResult ? null : S[step];
@@ -341,9 +471,7 @@ function render() {
           <span class="small">${esc(p.mood)}</span></button>`).join('')}</div>`;
   } else {
     body = `<div class="row">
-        <label for="userId" style="font-size:14px;font-weight:700">내 이름 (user_id)</label>
-        <input id="userId" class="inp" style="width:180px" data-field="userId" value="${esc(st.userId)}" placeholder="예: jeongeun">
-        <button class="btn" data-act="save">서버에 저장</button>
+        <button class="btn" data-act="save">${st.series.isNew ? '새 시리즈로 저장' : '이 시리즈에 저장'}</button>
         <button class="btn ghost" data-act="download">.md 내려받기</button>
         <button class="btn ghost" data-act="copy">복사</button>
       </div>
@@ -353,14 +481,15 @@ function render() {
 
   document.getElementById('app').innerHTML = `
     <div class="top">
-      <div style="display:flex;flex-direction:column;gap:6px"><span class="eyebrow">REELS AGENT · 온보딩</span><h1>내 릴스 스타일 정하기</h1></div>
-      <span class="muted">${isResult ? '완료' : (step + 1) + ' / ' + S.length + ' 단계'}</span>
+      <div style="display:flex;flex-direction:column;gap:6px"><span class="eyebrow">REELS AGENT · 온보딩</span><h1>${esc(st.series.name || '기본 프로필')}${st.series.isNew ? ' <span class="small" style="color:#2F5BEA;font-weight:700">새 시리즈</span>' : ''}</h1></div>
+      <div class="row"><span class="muted">${isResult ? '완료' : (step + 1) + ' / ' + S.length + ' 단계'}</span>
+        <button class="btn ghost" style="min-height:40px;padding:8px 14px;font-size:14px" data-act="home">← 시리즈 목록</button></div>
     </div>
     <div class="row">${segs}</div>
     <div class="cols">
       <div class="panel">
         <div style="display:flex;flex-direction:column;gap:6px">
-          <h2>${esc(isResult ? '스타일 프로필이 만들어졌어요' : cur.title)}</h2>
+          <h2>${esc(isResult ? (st.series.isNew ? '확인하고 저장하면 새 시리즈가 생겨요' : '이 시리즈의 스타일 프로필') : cur.title)}</h2>
           <p class="muted" style="margin:0;line-height:1.5">${esc(isResult ? '에이전트들이 릴스를 만들 때마다 이 style_profile.md를 읽어요. 쓰면서 고른 것과 고친 것은 7번 학습 기록에 쌓여요.' : cur.desc)}</p>
         </div>
         ${body}
@@ -455,6 +584,10 @@ app.addEventListener('click', (e) => {
     case 'doneSel': return setState({ sel: null });
     case 'clearMedia': return clearMedia();
     case 'save': return saveProfile();
+    case 'home': return setState({ screen: 'home', saveMsg: '' });
+    case 'loadList': return setState({ seriesList: null }) || loadSeries();
+    case 'openSeries': return openSeries(d.id, d.name);
+    case 'newSeries': return newSeries();
     case 'download': return downloadMd();
     case 'copy': return copyMd();
   }
@@ -476,6 +609,7 @@ app.addEventListener('change', (e) => {
 });
 
 render();
+loadSeries();
 </script>
 </body>
 </html>

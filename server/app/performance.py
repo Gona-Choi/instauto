@@ -69,10 +69,10 @@ def _iso(t: datetime) -> str:
 
 def register_reel(user_id: str, posted_at: str, link: str = "", fmt: str = "릴스",
                   hook_type: str | None = None, style_preset: str | None = None,
-                  job_id: str | None = None, title: str = "") -> dict:
+                  job_id: str | None = None, title: str = "", series: str = "") -> dict:
     reel = {"reel_id": uuid.uuid4().hex[:10], "job_id": job_id, "link": link, "title": title,
             "format": fmt or "릴스", "posted_at": _iso(parse_time(posted_at)),
-            "hook_type": hook_type, "style_preset": style_preset, "metrics": {}, "notes": []}
+            "hook_type": hook_type, "style_preset": style_preset, "series": series, "metrics": {}, "notes": []}
     with _lock:
         data = _load(user_id)
         data["reels"][reel["reel_id"]] = reel
@@ -215,5 +215,6 @@ def _feed_back(user_id: str, reel_id: str) -> None:
     if not b["ready"] or m["views"] == b["views"]:
         return
     kind = "hook_type_outperformed" if m["views"] > b["views"] else "hook_type_underperformed"
-    record_event(user_id, kind, reel["hook_type"], {"reel_id": reel_id, "views": m["views"], "baseline": b["views"]})
-    promote_rules(user_id)
+    record_event(user_id, kind, reel["hook_type"], {"reel_id": reel_id, "views": m["views"], "baseline": b["views"]},
+                 series=reel.get("series"))
+    promote_rules(user_id, reel.get("series"))
